@@ -25,6 +25,7 @@ RenderDoc MCP workspace for a TA-focused, token-efficient analysis server.
 - [Architecture](./docs/architecture.md)
 - [Live bridge](./docs/bridge.md)
 - [Tool reference](./docs/tools.md)
+- [MCP / bridge map](./docs/mcp-bridge-map.md)
 - [Response contracts](./docs/contracts.md)
 - [Offline bootstrap](./docs/offline.md)
 - [Workflows](./docs/workflows.md)

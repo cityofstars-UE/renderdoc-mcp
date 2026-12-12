@@ -25,7 +25,7 @@ validation stops holding; do not add milestone logs.
 
 | Area | Evidence |
 | --- | --- |
-| Unit tests | 78 pass: `uv run python -m unittest discover -s tests -p "test_*.py"` |
+| Unit tests | 100 pass: `uv run python -m unittest discover -s tests -p "test_*.py"` |
 | Offline bootstrap | recursive listing, thumbnail-backed open, persisted status on real captures under `C:\Caps` |
 | Live basics | `find_events`, `list_passes`, `inspect_pipeline_state`, `inspect_shader`, `inspect_texture_usage` on real UE captures (D3D11, RenderDoc 1.43) |
 | Parallel windows | two windows on 2026-05-04 returned their own capture by `window_id`; an unqualified call failed with `window_id_required` |
@@ -60,17 +60,19 @@ Historically observed, re-check on the capture in hand before relying on them:
 
 ```powershell
 uv sync                                                                  # create .venv with fastmcp
-uv run python -m unittest discover -s tests -p "test_*.py"               # 78 tests
+uv run python -m unittest discover -s tests -p "test_*.py"               # 100 tests
 uv run renderdoc-mcp run-local-json get_capture_status                   # offline path
 uv run renderdoc-mcp run-mcp --transport stdio                           # MCP client transport
 uv run python scripts\install_ext.py --incremental                       # update the bridge extension
 uv run python scripts\bridge_req.py list_live_windows                    # raw bridge probe
 uv run python scripts\validate_replay_camera.py --window-id ID --dest NEW_DIRECTORY
+uv run python scripts\generate_docs.py write                             # regenerate generated doc blocks
+uv run python scripts\generate_docs.py check                             # fail when blocks are stale
 ```
 
 Test modules of note: `test_runtime`, `test_bridge_client`, `test_bridge_server_liveness`,
 `test_capture_inventory`, `test_shader_*`, `test_texture_export_cast`, `test_postvs_export`,
-`test_replay_camera`.
+`test_replay_camera`, `test_docs_generation`.
 
 ## Auxiliary scripts
 
@@ -82,3 +84,4 @@ Test modules of note: `test_runtime`, `test_bridge_client`, `test_bridge_server_
 | `scripts/collect_capture_corpus.py` | walk a capture corpus through the bridge, one window at a time |
 | `scripts/validate_replay_camera.py` | camera tools end-to-end against a RenderDuck fixture |
 | `scripts/validate_replay_recipe.py` | v2 recipe path through real FastMCP tools |
+| `scripts/generate_docs.py` | regenerate the generated blocks in `docs/tools.md` and `docs/mcp-bridge-map.md` from `runtime.py`, `request_handler.py` and the bridge domains |

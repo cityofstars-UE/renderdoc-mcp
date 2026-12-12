@@ -45,6 +45,9 @@ target that is not reachable is an error, not a fallback.
 With more than one live window and no `window_id`, live tools fail with `window_id_required`
 instead of letting an arbitrary qrenderdoc window consume the request.
 
+The mechanical per-tool mapping — direct, composite, offline-only, bridge-internal — is
+generated into [mcp-bridge-map.md](mcp-bridge-map.md).
+
 ## Working modes
 
 - **Live**: a capture is already open in `qrenderdoc` (or RenderDuck). All evidence tools work.
