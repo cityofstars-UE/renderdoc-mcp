@@ -23,9 +23,9 @@ external interpreter.
 MCP tool
   → LiveToolRegistry.require()          picks the target window
   → LiveBridgeClient.call()             writes requests/<uuid>.json
-  → BridgeServer poll (100 ms)          QTimer in qrenderdoc, or a worker thread
-  → RequestHandler.dispatch()           domain service on the replay controller
-  → responses/<uuid>.json               client polls every 100 ms until the deadline
+  → BridgeServer poll thread (50 ms)    never the Qt timer, so a background window is not throttled
+  → InvokeOntoUIThread                  handler body still runs on the qrenderdoc UI thread
+  → responses/<uuid>.json               client polls (10 ms, then 50 ms) until the deadline
   → compact envelope returned to MCP client
 ```
 

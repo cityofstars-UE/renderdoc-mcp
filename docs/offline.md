@@ -27,9 +27,9 @@ machine without RenderDoc.
   thumbs/<cap>.jpg
 ```
 
-`.state/` is gitignored. `get_capture_status(directory=...)` compares the registered capture
-with the newest file in that directory and reports `is_latest` / `stale`; `stale=true` means a
-newer capture exists and the window or state is behind.
+`.state/` is gitignored. `get_capture_status` reports only what is registered there; it never
+scans a directory. Use `find_latest_capture(directory=...)` when you actually want the newest
+`.rdc` on disk, and `load_latest_capture` to register it.
 
 ## What does not work offline
 

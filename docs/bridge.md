@@ -33,7 +33,7 @@ Local file IPC under the temp directory; no sockets, no shared queue between win
   instances/<window_id>/
     requests/<uuid>.json      client → extension
     responses/<uuid>.json     extension → client
-    heartbeat                 unix timestamp, rewritten every poll (~100 ms)
+    heartbeat                 unix timestamp, written by a dedicated thread every 1 s
     info.json                 window_id, pid, loaded, capture_path, api, timestamps
 ```
 
@@ -49,10 +49,39 @@ Properties the design relies on:
   running window keeps working until it is restarted
 - the client treats a heartbeat older than 2 s as a dead window; the extension removes instance
   directories that have been silent for 60 s
+- the heartbeat is written from its own daemon thread, not from the UI timer, so a blocked or
+  busy UI event loop cannot make a healthy window look dead; `info.json` still comes from the UI
+  thread (it calls `describe_instance`) and is refreshed at most every 2 s
+- requests are consumed by a poll thread every 50 ms, but the handler body is marshalled onto
+  the UI thread with `InvokeOntoUIThread`; the queue lag is measurable in the debug log as
+  `invoke.run queue_lag=...` (see below)
+- `describe_instance` reads only `loaded`, `capture_path` and `api` from the capture context.
+  It must never walk the capture directory: a capture stored in a project root can sit above
+  hundreds of thousands of files, and that walk used to cost seconds per request
+- `get_capture_status` does not scan at all: it reports the capture that is already open. Only
+  `find_latest_capture` / `load_latest_capture` / `wait_for_new_capture` walk a directory, and
+  they do so because the caller explicitly asked for the newest `.rdc` on disk
 
-Client-side defaults: 20 s response deadline, 100 ms polling. Calls that legitimately take
-longer (capture load with `wait`, recipe scanning, large exports) complete inside the extension
-and are observed with status polling tools rather than by extending the deadline.
+Client-side defaults: 20 s response deadline; response polling runs at 10 ms for the first
+second, then 50 ms. Calls that legitimately take longer (capture load with `wait`, recipe
+scanning, large exports) complete inside the extension and are observed with status polling
+tools rather than by extending the deadline.
+
+### Diagnosing latency
+
+Creating `%TEMP%/renderdoc_mcp_bridge/debug.on` (or setting `RENDERDOC_MCP_BRIDGE_DEBUG=1`)
+before starting qrenderdoc appends stage timings to `debug.log` next to it:
+
+```
+poll.pickup    request=<uuid>.json
+invoke.run     label=<method> queue_lag=<s>   # entered the UI thread
+invoke.done    label=<method> body=<s>        # handler body
+invoke.wake    label=<method> total=<s>       # waiting thread released
+poll.responded request=<uuid>.json
+```
+
+A large `queue_lag` means the UI event loop is not pumping; a large `body` means the tool itself
+is slow. The flag file is read at import time, so enabling it takes a qrenderdoc restart.
 
 ## Discovery and window selection
 
@@ -67,10 +96,12 @@ and are observed with status polling tools rather than by extending the deadline
 
 ## Lifecycle behavior
 
-- The polling timer runs on the Qt main thread when PySide2 is available; otherwise a daemon
-  worker thread polls. Replay work always goes through `BlockInvoke`.
-- `open_capture` / `close_capture` and RenderDuck camera commands are marshalled onto the UI
-  thread because they create or destroy Qt widgets.
+- Requests are picked up by a daemon poll thread, never by a `QTimer`: Windows throttles the
+  timers of a background window (measured 4-10 s), which made every call wait for the next tick.
+  The handler body is marshalled onto the qrenderdoc UI thread with `InvokeOntoUIThread`, so
+  service code still sees a single-threaded context.
+- `open_capture` / `close_capture` add their own UI-thread hop because they create or destroy
+  Qt widgets; RenderDuck camera commands queue work and are polled through the camera state tool.
 - `open_capture` waits for the requested path to become the active capture, then returns a full
   capture status; a timeout returns status plus `requested_path`.
 - State queries during long operations return queue/scan status; completion is confirmed by

@@ -13,6 +13,11 @@ from typing import Any
 
 
 HEARTBEAT_STALE_SECONDS = 2.0
+# Response polling: tight right after a request, relaxed once a call is known to
+# be slow (exports, capture loads).
+FAST_POLL_SECONDS = 0.01
+SLOW_POLL_AFTER_SECONDS = 1.0
+SLOW_POLL_SECONDS = 0.05
 
 
 class LiveBridgeError(RuntimeError):
@@ -129,6 +134,10 @@ class LiveBridgeClient:
         self._write_json_atomic(request_file, payload)
 
         start = time.time()
+        # The extension answers in a few milliseconds, so a coarse poll would
+        # dominate the round trip: tight for the first second, then back off to
+        # keep long exports (capture load, inventory) cheap.
+        interval = FAST_POLL_SECONDS
         while time.time() - start < self.timeout:
             if response_file.exists():
                 raw = self._read_json_retry(response_file)
@@ -137,7 +146,9 @@ class LiveBridgeClient:
                     err = raw["error"]
                     raise LiveBridgeError("{}: {}".format(err.get("code"), err.get("message")))
                 return raw.get("result")
-            time.sleep(0.1)
+            time.sleep(interval)
+            if time.time() - start > SLOW_POLL_AFTER_SECONDS:
+                interval = SLOW_POLL_SECONDS
 
         self._safe_remove(request_file)
         raise LiveBridgeError("Timed out waiting for live bridge response")

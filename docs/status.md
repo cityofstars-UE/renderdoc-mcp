@@ -25,7 +25,7 @@ validation stops holding; do not add milestone logs.
 
 | Area | Evidence |
 | --- | --- |
-| Unit tests | 100 pass: `uv run python -m unittest discover -s tests -p "test_*.py"` |
+| Unit tests | 111 pass: `uv run python -m unittest discover -s tests -p "test_*.py"` |
 | Offline bootstrap | recursive listing, thumbnail-backed open, persisted status on real captures under `C:\Caps` |
 | Live basics | `find_events`, `list_passes`, `inspect_pipeline_state`, `inspect_shader`, `inspect_texture_usage` on real UE captures (D3D11, RenderDoc 1.43) |
 | Parallel windows | two windows on 2026-05-04 returned their own capture by `window_id`; an unqualified call failed with `window_id_required` |
@@ -60,7 +60,7 @@ Historically observed, re-check on the capture in hand before relying on them:
 
 ```powershell
 uv sync                                                                  # create .venv with fastmcp
-uv run python -m unittest discover -s tests -p "test_*.py"               # 100 tests
+uv run python -m unittest discover -s tests -p "test_*.py"               # 111 tests
 uv run renderdoc-mcp run-local-json get_capture_status                   # offline path
 uv run renderdoc-mcp run-mcp --transport stdio                           # MCP client transport
 uv run python scripts\install_ext.py --incremental                       # update the bridge extension
@@ -72,7 +72,7 @@ uv run python scripts\generate_docs.py check                             # fail 
 
 Test modules of note: `test_runtime`, `test_bridge_client`, `test_bridge_server_liveness`,
 `test_capture_inventory`, `test_shader_*`, `test_texture_export_cast`, `test_postvs_export`,
-`test_replay_camera`, `test_docs_generation`.
+`test_replay_camera`, `test_docs_generation`, `test_bridge_capture_scan`.
 
 ## Auxiliary scripts
 

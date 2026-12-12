@@ -30,31 +30,21 @@ class OfflineBootstrapAdapter:
         self._installation_checked = False
 
     def get_capture_status(self, directory: str | None = None) -> Envelope:
+        """Report the capture recorded in the local state file.
+
+        No directory scan: whether a newer capture exists on disk is answered by
+        find_latest_capture, which the caller has to ask for explicitly.
+        """
+
         state = load_state()
         if state is None:
-            latest = self._latest_capture(Path(directory), recursive=True) if directory else None
             return {
                 "ok": True,
                 "mode": DEFAULT_MODE,
-                "data": {
-                    "loaded": False,
-                    "latest": latest,
-                    "latest_capture_path": latest.get("path") if latest else None,
-                    "stale": bool(latest),
-                    "is_latest": False if latest else None,
-                },
+                "data": {"loaded": False},
                 "err": None,
                 "meta": {"cap": None, "truncated": False},
             }
-
-        status_dir = Path(directory) if directory else Path(state.path).parent
-        latest = self._latest_capture(status_dir, recursive=True) if status_dir else None
-        is_latest = self._same_path(state.path, latest["path"]) if latest else None
-        try:
-            active_mtime = Path(state.path).stat().st_mtime
-        except OSError:
-            active_mtime = None
-        stale = bool(latest and not is_latest and (active_mtime is None or latest["mtime_ts"] > active_mtime))
 
         return {
             "ok": True,
@@ -68,12 +58,7 @@ class OfflineBootstrapAdapter:
                 "mtime": state.mtime,
                 "thumb": state.thumb_path,
                 "api": state.api,
-                "directory": str(status_dir),
-                "latest": latest,
-                "latest_capture_path": latest.get("path") if latest else None,
-                "latest_capture_mtime": latest.get("mtime") if latest else None,
-                "is_latest": is_latest,
-                "stale": stale,
+                "directory": directory or str(Path(state.path).parent),
             },
             "err": None,
             "meta": {"cap": state.cap, "truncated": False},

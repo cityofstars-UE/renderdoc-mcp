@@ -8,6 +8,7 @@ class RequestHandler:
     """Routes bridge requests to compact extension services."""
 
     def __init__(self, ctx):
+        self.ctx = ctx
         capture_service = CaptureStatusService(ctx)
         observe_service = ObserveService(ctx)
         camera_service = ReplayCameraService(ctx)
@@ -55,18 +56,24 @@ class RequestHandler:
             "export_pixel_history": observe_service.export_pixel_history,
             "export_shader_debug_trace": observe_service.export_shader_debug_trace,
         }
-        self._capture_service = capture_service
 
     def describe_instance(self):
-        """Return lightweight metadata for bridge discovery."""
+        """Return lightweight metadata for bridge discovery.
+
+        This runs on every liveness refresh, so it must not walk the capture
+        directory: a capture stored in a source root can sit above hundreds of
+        thousands of files. Only the fields the client consumes are read here.
+        """
         try:
-            status = self._capture_service.run({})
-            data = status.get("data") or {}
-            return {
-                "loaded": bool(data.get("loaded")),
-                "capture_path": data.get("path"),
-                "api": data.get("api"),
-            }
+            loaded = bool(self.ctx.IsCaptureLoaded())
+            data = {"loaded": loaded}
+            if loaded:
+                data["capture_path"] = self.ctx.GetCaptureFilename()
+                try:
+                    data["api"] = str(self.ctx.APIProps().pipelineType)
+                except Exception:
+                    pass
+            return data
         except Exception as exc:
             return {
                 "loaded": False,

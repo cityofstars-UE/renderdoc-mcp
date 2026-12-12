@@ -8,8 +8,16 @@ import renderdoc as rd
 
 from .base import BridgeService
 
+# Status reports only the capture that is already open. Deciding whether a
+# newer .rdc exists on disk is the job of find_latest_capture / wait_for_new_capture,
+# which walk the directory because the caller explicitly asked for it.
+
 
 class CaptureStatusService(BridgeService):
+    # source_type is derived from the action tree, which never changes while the
+    # same capture stays open; remember it per capture file.
+    _source_type_cache = {}
+
     def _invoke_on_ui_thread(self, callback, timeout):
         # LoadCapture/CloseCapture manage Qt widgets and must not run on the
         # fallback Python bridge worker when PySide2 is unavailable.
@@ -36,26 +44,16 @@ class CaptureStatusService(BridgeService):
         directory = params.get("directory") or params.get("root")
 
         if not self.ctx.IsCaptureLoaded():
-            latest = self._latest_capture(directory) if directory else None
             return {
                 "ok": True,
                 "mode": "summary",
-                "data": {
-                    "loaded": False,
-                    "latest": latest,
-                    "latest_capture_path": latest.get("path") if latest else None,
-                    "stale": bool(latest),
-                    "is_latest": False if latest else None,
-                },
+                "data": {"loaded": False},
                 "err": None,
                 "meta": {"cap": "active", "truncated": False},
             }
 
         path = self.ctx.GetCaptureFilename()
-        status_dir = directory or os.path.dirname(path)
         stat = self._capture_stat(path)
-        latest = self._latest_capture(status_dir) if status_dir else None
-        freshness = self._freshness(path, stat, latest)
 
         return {
             "ok": True,
@@ -69,13 +67,8 @@ class CaptureStatusService(BridgeService):
                 "mtime": stat.get("mtime"),
                 "mtime_ts": stat.get("mtime_ts"),
                 "api": str(self.ctx.APIProps().pipelineType),
-                "directory": status_dir,
-                "latest": latest,
-                "latest_capture_path": latest.get("path") if latest else None,
-                "latest_capture_mtime": latest.get("mtime") if latest else None,
-                "is_latest": freshness["is_latest"],
-                "stale": freshness["stale"],
-                "source_type": self._infer_capture_source_type(),
+                "directory": directory or os.path.dirname(path),
+                "source_type": self._infer_capture_source_type((path, stat.get("mtime_ts"))),
             },
             "err": None,
             "meta": {"cap": "active", "truncated": False},
@@ -244,14 +237,12 @@ class CaptureStatusService(BridgeService):
             "mtime_ts": stat.st_mtime,
         }
 
-    def _freshness(self, path, stat, latest):
-        if latest is None:
-            return {"is_latest": None, "stale": False}
-        is_latest = self._same_path(path, latest["path"])
-        stale = (not is_latest) and bool(stat.get("mtime_ts") is None or latest["mtime_ts"] > stat["mtime_ts"])
-        return {"is_latest": is_latest, "stale": stale}
+    def _infer_capture_source_type(self, cache_key=None):
+        if cache_key:
+            cached = self._source_type_cache.get(cache_key)
+            if cached is not None:
+                return cached
 
-    def _infer_capture_source_type(self):
         names = []
 
         def visit(actions):
@@ -301,7 +292,12 @@ class CaptureStatusService(BridgeService):
             source = "game"
             confidence = "low"
 
-        return {"type": source, "confidence": confidence, "signals": signals[:16]}
+        result = {"type": source, "confidence": confidence, "signals": signals[:16]}
+        if cache_key:
+            if len(self._source_type_cache) > 8:
+                self._source_type_cache.clear()
+            self._source_type_cache[cache_key] = result
+        return result
 
     @staticmethod
     def _same_path(left, right):

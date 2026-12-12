@@ -16,7 +16,7 @@ re-capturing, and a packet stays valid evidence for any report.
 
 Cheapest sufficient evidence first:
 
-1. `get_capture_status` — which capture, which API, is it stale?
+1. `get_capture_status` — which capture and which API (a pure read of the open capture).
 2. `get_frame_packet` — pass inventory with counts.
 3. `list_passes` / `find_events` — narrow to the region of interest.
 4. `get_pass_packet` — pass IO and one representative draw (its `rep_draw` already embeds a draw
