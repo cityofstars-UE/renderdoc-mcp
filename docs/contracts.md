@@ -1,11 +1,9 @@
-# Shared Contracts
+# Response Contracts
 
-## Common Response Envelope
+Every tool returns one plain JSON dictionary. There is no dataclass wrapper at runtime
+(`contracts/common.py` is a typing reference only).
 
-This envelope is a plain JSON dictionary contract.
-The runtime does not require a dataclass wrapper around it.
-
-Every tool response should fit this top-level shape:
+## Envelope
 
 ```json
 {
@@ -13,123 +11,127 @@ Every tool response should fit this top-level shape:
   "mode": "summary",
   "data": {},
   "err": null,
-  "meta": {
-    "cap": "active",
-    "truncated": false
-  }
+  "meta": {"cap": "active", "truncated": false}
 }
 ```
-
-Error shape:
 
 ```json
 {
   "ok": false,
   "mode": "summary",
   "data": null,
-  "err": {
-    "code": "capture_not_loaded",
-    "msg": "No capture loaded"
-  },
-  "meta": {
-    "cap": null,
-    "truncated": false
-  }
+  "err": {"code": "capture_not_loaded", "msg": "No capture loaded"},
+  "meta": {"cap": null, "truncated": false}
 }
 ```
 
-## Required Top-Level Fields
+| Field | Rule |
+| --- | --- |
+| `ok` | Success flag. False whenever `err` is set |
+| `mode` | Always `"summary"` today. There is no `full` mode; expand detail with the dedicated deep tools instead |
+| `data` | Payload, or `null` on failure |
+| `err` | `{code, msg}` or `null` |
+| `meta` | `cap` (capture id or `null`), `truncated`, optional `count` / `next` |
 
-- `ok`: success flag
-- `mode`: `summary` or `full`
-- `data`: payload or `null`
-- `err`: error object or `null`
-- `meta`: compact metadata
+Live bridge responses use the same envelope inside `result`; the client unwraps it unchanged, so
+tool callers never see the transport layer.
 
-Implementation note:
+## Error codes
 
-- runtime and bridge responses should serialize this shape directly as JSON-safe dict data
-- `TypedDict` or schema docs are references only; they are not runtime wrappers
+| Code | Source | Meaning |
+| --- | --- | --- |
+| `live_bridge_unavailable` | runtime | No live window; `data` lists windows and `next_actions` |
+| `window_id_required` | runtime | Several live windows; choose one |
+| `capture_not_loaded` | bridge | Window alive, no capture open |
+| `capture_not_found` | bridge / offline | Path missing |
+| `invalid_capture_type` | bridge / offline | Not a `.rdc` |
+| `load_failed` | bridge | `LoadCapture` failed |
+| `missing_args` | bridge | Required parameter absent |
+| `bad_stage` | bridge | Stage not in `vs/hs/ds/gs/ps/cs` |
+| `bad_encoding` | bridge | Unsupported `source_encoding` |
+| `bad_overlay` | bridge | Unsupported overlay name |
+| `unsupported_topology` | bridge | `export_mesh` got a non-`TriangleList` draw |
+| `buffer_export_failed` | bridge | `export_buffer` range or write failed |
+| `partial_inventory` | bridge | `export_capture_inventory` recorded per-event errors; file is still written |
+| `incomplete_debug_trace` | bridge | Debugger stopped before the trace completed |
+| `build_failed` / `build_exception` | bridge | Shader compile returned no shader, or raised |
+| `replacement_not_found` | bridge | `revert_shader_edit` found no MCP replacement for the target |
+| `save_failed` | bridge | Texture/overlay/output save returned no file |
+| `invalid_mode` | bridge | `export_capture_inventory` mode not `resources`/`pipelines` |
+| `capture_context_not_found` | runtime | No sidecar next to the capture |
+| `capture_context_invalid` | runtime | Sidecar is unreadable or not a JSON object |
+| `method_not_found` | bridge | Installed extension is older than the client |
+| `request_failed` | bridge | Service raised; `msg` is the exception text |
+| `internal_error` | bridge | Unhandled error in the polling loop |
+| `unknown_tool` / `bad_request` | runtime CLI | `run-local-json` invocation problems |
+| `fastmcp_not_installed` | runtime | `run-mcp` used without the dependency |
 
-## Meta Fields
+## Identifiers
 
-- `cap`: capture identifier or `null`
-- `truncated`: whether payload was shortened
-- `count`: optional total count for list responses
-- `next`: optional pagination token or offset
+Short, stable, string-safe:
 
-## Shared Request Conventions
+- `cap` — capture id (`"active"` for the open capture)
+- `eid` — integer event ID
+- `rid` — ResourceId string, e.g. `"ResourceId::918"`
+- `sid` — shader ResourceId string
+- `window_id` — `<pid>-<suffix>`, identifies one frontend process
 
-### Common Optional Fields
+Never return nested RenderDoc objects, SWIG arrays, or bytes. Binary data becomes a file plus
+`byte_count` and `sha256`.
 
-- `mode`: `summary` or `full`
-- `limit`: list limit
-- `offset`: pagination offset
-- `marker`: include-only marker or pass filter
-- `exclude_markers`: excluded marker substrings
-- `eid_min`: minimum event ID
-- `eid_max`: maximum event ID
+## Compact payload rules
 
-### Shared Entity Fields
+Preferred keys: `api`, `name`, `type`, `count`, `items`, `path`, `size`, `fmt`, `dims`, `stage`,
+`slot`, `src`, `dst`, `uses`, `meta`, `truncated`.
 
-- `cap`: capture selector
-- `eid`: event ID
-- `rid`: resource ID
-- `sid`: shader ID
-- `path`: file path
-- `stage`: graphics stage
+Never return by default, and expand only in dedicated tools:
 
-## Compact Naming Policy
+- the full draw tree, full pipeline object graph, or full shader disassembly
+- full vertex streams, raw texture bytes, large buffer blobs
+- per-event duplication of one resource's usage
 
-- use short stable keys in machine-facing payloads
-- use standard graphics terminology
-- avoid nested RenderDoc object mirrors
+Instead return counts, ranges, sampled previews, ids, and paths. Repeated static metadata is
+referenced by id, not re-sent.
 
-## Shared Summary Shapes
+## Limits and paging
 
-### Action Ref
+- List default: 50 items (`limit`), with `count`, `items`, `truncated`.
+- Disassembly/source: `offset` + `max_lines` (default 400), reported as `line_start`, `line_end`,
+  `returned`, `truncated`. Paged windows are not guaranteed to contain every decisive line.
+- `read_buffer` caps interactive reads; `export_buffer` has no such cap and streams to a file.
+- `export_capture_inventory(mode="pipelines")` is paged by `after_eid` + `limit` (default 64
+  events).
+- `export_postvs` bounds exported storage with `max_bytes` (default 512 MiB).
 
-```json
-{
-  "eid": 4211,
-  "name": "BasePass",
-  "type": "Draw",
-  "marker": "Opaque"
-}
-```
+## File output policy
 
-### Shader Ref
+- Callers always pass `dest`; the path is resolved on the machine running RenderDoc.
+- Existing files/directories are refused unless `overwrite=true`; `export_postvs` requires a
+  directory that does not yet exist.
+- Writes are atomic or manifest-backed: an incomplete export is reported as `complete=false`
+  with an error, never as a silently short file.
+- `dest="PNG" | "DDS" | "HDR"` is the legacy form that picks a generated filename; a real path is
+  preferred.
 
-```json
-{
-  "sid": "s205",
-  "stage": "ps",
-  "name": "BasePassPS",
-  "entry": "main"
-}
-```
+## Semantics callers must respect
 
-### Resource Ref
+- `inspect_shader.bind` is the stage-local binding table; pass-level `res` counts aggregate all
+  stages. Never compare the two as if they shared a basis.
+- `get_draw_packet.io.in_tex` is deduplicated across stages; `out_next` is a capped early-consumer
+  sample. Judge coverage with the `*_meta` blocks.
+- `context.parent_pass` is the nearest enclosing marker; `context.root_pass` is the outermost.
+  `context.position`/`neighbors` are scoped to the nearest marker.
+- `inspect_mesh.attrs` is the input layout; `vbs`/`ib` are bindings. Geometry itself comes from
+  `export_mesh` / `export_postvs`.
+- Fixed-function `blend`/`depth`/`rast` blocks come from D3D11 state. On other APIs
+  `state.limited_to_source_api=true`; treat those fields as absent rather than defaulted.
+- Pixel history and shader debug traces cover mip0 with a top-left origin, and the debug trace is
+  a simulation of the pixel — compare against the rendered output before asserting GPU behavior.
+- `ok=true` on a camera command means "accepted", not "rendered". Poll state until `busy` and
+  `pending_update` are false and `last_error` is empty.
 
-```json
-{
-  "rid": "r918",
-  "name": "GBufferA",
-  "type": "Texture2D",
-  "fmt": "R8G8B8A8_UNORM",
-  "dims": [1920, 1080, 1]
-}
-```
+## Terminology
 
-### Binding Count Block
-
-```json
-{
-  "srv": 12,
-  "uav": 1,
-  "cbv": 8,
-  "smp": 6,
-  "rt": 4,
-  "ds": 1
-}
-```
+Use standard graphics vocabulary (Draw, Dispatch, Pass, Marker, SRV/UAV/CBV, RT/DS, MRT, G-Buffer,
+depth prepass). No TA-only aliases and no engine-specific naming inside packets — engine meaning
+arrives through the sidecar `ue` hints.

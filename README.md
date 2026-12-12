@@ -5,7 +5,8 @@ RenderDoc MCP workspace for a TA-focused, token-efficient analysis server.
 ## Goals
 
 - Prioritize material debugging, draw call location, reverse analysis, and model/texture export.
-- Support both live `qrenderdoc` workflows and offline `.rdc` analysis.
+- Live analysis runs inside `qrenderdoc` through the bridge extension. Offline mode covers capture
+  discovery, UE sidecars, and saved-artifact diffs; it does not replay `.rdc` files.
 - Live qrenderdoc mode supports parallel windows; use `list_live_windows` and pass
   `window_id` when more than one bridge window is active.
 - Prefer compact structured responses over large raw payloads.
@@ -20,13 +21,16 @@ RenderDoc MCP workspace for a TA-focused, token-efficient analysis server.
 
 ## Key Docs
 
-- [Feature Tree](./docs/feat-tree.md)
-- [Schema Policy](./docs/schema.md)
-- [Checklist](./docs/checklist.md)
-- [UE Workflow Roadmap](./docs/ue_renderdoc_workflow.md)
-- [UE-Side MCP Checklist](./docs/ue_side_mcp_checklist.md)
-- [RenderDoc MCP Checklist](./docs/renderdoc_mcp_checklist.md)
-- [Capture Context Sidecar](./docs/capture_context.md)
+- [Docs index](./docs/README.md)
+- [Architecture](./docs/architecture.md)
+- [Live bridge](./docs/bridge.md)
+- [Tool reference](./docs/tools.md)
+- [Response contracts](./docs/contracts.md)
+- [Offline bootstrap](./docs/offline.md)
+- [Workflows](./docs/workflows.md)
+- [Capture context sidecar](./docs/capture_context.md)
+- [UE-side integration](./docs/ue_integration.md)
+- [Status and gaps](./docs/status.md)
 
 ## Local Setup
 

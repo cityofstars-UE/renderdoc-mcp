@@ -1,35 +1,24 @@
 # Capture Context Sidecar
 
-## Goal
+Engine context travels beside the capture, not through the RenderDoc packet path. UE-side
+tooling writes one JSON object next to each `.rdc`; `renderdoc-mcp` only reads it.
 
-Allow UE-side tooling to attach engine context to a RenderDoc capture without pushing engine-specific logic into `renderdoc-mcp`.
+## Discovery order
 
-`renderdoc-mcp` reads a JSON sidecar next to a capture and exposes it through `get_capture_context`.
-It can also compare two sidecars through `compare_capture_contexts`.
-Compact UE semantic hints can be read through `get_capture_hints`.
-
-## Preferred Filenames
-
-Given a capture path such as:
-
-```text
-C:/Caps/frame_0103.rdc
-```
-
-Preferred sidecar names are checked in this order:
+Given `C:/Caps/frame_0103.rdc`, these are tried in order:
 
 1. `frame_0103.rdc.context.json`
 2. `frame_0103.context.json`
 3. `frame_0103.rdc.meta.json`
 4. `frame_0103.meta.json`
 
-An explicit `sidecar` path may also be supplied to the tool.
+An explicit `sidecar` parameter overrides discovery. A missing sidecar is `ok=false` with
+`capture_context_not_found`, and a non-object or unparsable sidecar is `capture_context_invalid`;
+neither is ever treated as an empty context.
 
-## Expected Shape
+## Shape
 
-The sidecar should be one compact JSON object.
-
-Suggested top-level blocks:
+One compact JSON object. Values are facts, not interpretations.
 
 ```json
 {
@@ -40,51 +29,52 @@ Suggested top-level blocks:
     "shader_platform": "PCD3D_SM6",
     "feature_level": "SM6"
   },
-  "scene": {
-    "map": "L_Test",
-    "world": "PersistentLevel"
-  },
-  "camera": {
-    "name": "DebugCamera",
-    "loc": [0.0, 100.0, 200.0],
-    "rot": [0.0, 90.0, 0.0]
-  },
-  "view": {
-    "size": [2560, 1440],
-    "screen_pct": 100
-  },
-  "cvars": {
-    "r.Nanite": 1,
-    "r.Lumen": 0
-  }
+  "scene": {"map": "L_Test", "world": "PersistentLevel"},
+  "camera": {"name": "DebugCamera", "loc": [0.0, 100.0, 200.0], "rot": [0.0, 90.0, 0.0]},
+  "view": {"size": [2560, 1440], "screen_pct": 100},
+  "cvars": {"r.Nanite": 1, "r.Lumen": 0}
 }
 ```
 
-Suggested hint-oriented optional blocks:
+Optional blocks that drive hint matching:
 
 ```json
 {
-  "capture": {
-    "reason": "Investigate BasePass material mismatch",
-    "frame_hint": 103,
-    "user_note": "Selection was the hero mesh"
-  },
-  "selection": {
-    "actor": "BP_Hero",
-    "component": "BodyMesh",
-    "material": "MI_HeroBody",
-    "asset": "/Game/Characters/Hero"
-  },
-  "rdg": {
-    "focus_pass": "BasePass",
-    "pass_filters": ["BasePass", "Lighting"]
-  }
+  "capture": {"reason": "Investigate BasePass material mismatch", "frame_hint": 103, "user_note": "Hero mesh selected"},
+  "selection": {"actor": "BP_Hero", "component": "BodyMesh", "material": "MI_HeroBody", "asset": "/Game/Characters/Hero"},
+  "rdg": {"focus_pass": "BasePass", "pass_filters": ["BasePass", "Lighting"]},
+  "scalability": {"sg.ViewDistance": 2}
 }
 ```
 
-## Notes
+`scalability` and any other block are preserved and diffable even when no hint consumes them.
 
-- `renderdoc-mcp` does not require a fixed UE schema yet.
-- The sidecar must be a JSON object, not an array or raw string.
-- UE-side MCP should keep this object compact and reproducible.
-- `compare_capture_contexts` compares JSON values by path and reports added, removed, and changed fields.
+## What the hint layer reads
+
+`get_capture_hints` reduces the sidecar to `engine`, `scene`, `capture`, `selection`, `rdg`, and
+derives `matches`:
+
+- `focus_pass` / `packet_pass` / `focus_pass_match` when `rdg.focus_pass` exists and the queried
+  packet is a pass or draw packet (substring match against the pass name)
+- `selection_present`, plus `selection_material` when a material is recorded
+
+`get_pass_packet` / `get_draw_packet` with `include_hints=true` attach this block as `ue` inside
+`data`. Hints are hints: they never change packet contents and never claim a draw belongs to the
+selected actor. Use `search_draw_events_by_ue_hint` when you actually need to locate events by
+name.
+
+## Diffing
+
+`compare_capture_contexts(path_a, path_b)` walks both objects and reports `added`, `removed`, and
+`changed` leaves as JSON paths (`scene.map`, `cvars.r.Lumen`), plus the capture file size/mtime.
+Compare contexts first: a CVar or map difference explains many shader and pass differences before
+any packet diff is needed.
+
+## Rules
+
+- One object per capture, stored next to the `.rdc`.
+- Stable field names across captures; keep arrays compact and deterministic.
+- `cvars` limited to values that affect render reproduction.
+- Do not put paths to copyrighted assets, credentials, or machine-local usernames in the sidecar.
+- The schema is intentionally loose: extra keys are allowed, and nothing outside `capture_context.md`
+  requires a fixed UE schema.
