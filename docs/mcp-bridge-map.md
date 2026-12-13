@@ -45,7 +45,7 @@ Requires a frontend with a capture open.
 | [read_buffer](tools.md#read_buffer) | Read a live buffer range and decode it as raw, float4, uint4, int4, matrix, or structured rows. |
 | [export_capture_inventory](tools.md#export_capture_inventory) | Export all capture actions/resources or a bounded page of full pipeline bindings to JSON. |
 | [export_pixel_history](tools.md#export_pixel_history) | Export original per-fragment pixel history and rejection reasons at a mip0 pixel. |
-| [find_events](tools.md#find_events) | Find compact event matches in the live capture. |
+| [find_events](tools.md#find_events) | Find events in the live capture's action tree. Filters compose: q, marker path, exclude_markers, exclude_names (glob), types (draw\|dispatch\|copy\|clear\|resolve\|marker\|action), eid range, limit. Returns eid, name, type, flags, marker (full ancestor path: last segment is the parent, segment count is the depth) and parent_eid. Nothing is folded or hidden. |
 | [list_passes](tools.md#list_passes) | List pass markers in the live capture. |
 | [debug_save_overlay](tools.md#debug_save_overlay) | Save a debug overlay texture such as Highlight Drawcall for one live event. |
 | [debug_save_texture](tools.md#debug_save_texture) | Save one live texture resource to an export file. Use type_cast (e.g. UNorm, Float, Depth) to preserve the observed view interpretation of typeless textures; omitted keeps the legacy Typeless behavior. |

@@ -95,7 +95,14 @@ LIVE_BRIDGE_TOOLS: tuple[ToolSpec, ...] = (
         True,
         "Compare UE-side context metadata between two captures.",
     ),
-    ToolSpec("find_events", True, "Find compact event matches in the live capture."),
+    ToolSpec(
+        "find_events",
+        True,
+        "Find events in the live capture's action tree. Filters compose: q, marker path, exclude_markers, "
+        "exclude_names (glob), types (draw|dispatch|copy|clear|resolve|marker|action), eid range, limit. "
+        "Returns eid, name, type, flags, marker (full ancestor path: last segment is the parent, segment "
+        "count is the depth) and parent_eid. Nothing is folded or hidden.",
+    ),
     ToolSpec("search_draw_events_by_ue_hint", True, "Search live draw events using UE actor, asset, material, or component hints."),
     ToolSpec("list_passes", True, "List pass markers in the live capture."),
     ToolSpec(
