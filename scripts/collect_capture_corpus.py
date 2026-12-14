@@ -104,7 +104,7 @@ def main() -> int:
                 if page["next_after_eid"] <= after:
                     raise RuntimeError("Non-advancing pipeline cursor")
                 after = page["next_after_eid"]
-            expected = {item["eid"] for item in inventory["actions"] if item["kind"] in ("Draw", "Dispatch")}
+            expected = {item["eid"] for item in inventory["actions"] if item["kind"] in ("draw", "dispatch")}
             observed = [item["eid"] for item in pipelines]
             if set(observed) != expected or len(observed) != len(set(observed)):
                 raise RuntimeError("Pipeline event coverage mismatch")
@@ -122,7 +122,7 @@ def main() -> int:
                        "resources": len(inventory["resources"]), "textures": len(inventory["textures"]),
                        "buffers": len(inventory["buffers"]), "pipeline_events": len(pipelines),
                        "unique_stage_bytecodes": len(shaders), "shaders": list(shaders.values()),
-                       "passes": [item for item in inventory["actions"] if item["kind"] == "Marker"],
+                       "passes": [item for item in inventory["actions"] if item["kind"] == "marker"],
                        "inventory_complete": True, "algorithm_validation": "pending"}
             write_json(capture_dir / "summary.json", summary)
             record.update(complete=True, state="inventoried", completed_at=time.time(), unique_stage_bytecodes=len(shaders))

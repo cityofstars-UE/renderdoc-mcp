@@ -5,8 +5,11 @@ validation stops holding; do not add milestone logs.
 
 ## Implemented surface
 
-- **50 MCP tools** registered in `src/renderdoc_mcp/server/runtime.py`; descriptions and groups in
+- **51 MCP tools** registered in `src/renderdoc_mcp/server/runtime.py`; descriptions and groups in
   `server/app.py`. Reference: [tools.md](tools.md).
+- **Skills**: markdown skills ship inside the bridge extension (`skills/<name>/SKILL.md`); `list_skills`
+  and `get_skill` return keys, one-line descriptions, and instructions with relative links resolved.
+  Works with no capture loaded.
 - **Live bridge** over file IPC with per-window instances, heartbeat discovery, and explicit
   window selection. Reference: [bridge.md](bridge.md).
 - **Offline bootstrap** for capture discovery/state, sidecars, and artifact diffs — no `.rdc`
@@ -25,9 +28,9 @@ validation stops holding; do not add milestone logs.
 
 | Area | Evidence |
 | --- | --- |
-| Unit tests | 129 pass: `uv run python -m unittest discover -s tests -p "test_*.py"` |
+| Unit tests | 147 pass: `uv run python -m unittest discover -s tests -p "test_*.py"` |
 | Offline bootstrap | recursive listing, thumbnail-backed open, persisted status on real captures under `C:\Caps` |
-| Live basics | `find_events`, `list_passes`, `inspect_pipeline_state`, `inspect_shader`, `inspect_texture_usage` on real UE captures (D3D11, RenderDoc 1.43) |
+| Live basics | `find_events`, `list_marker_tree`, `inspect_pipeline_state`, `inspect_shader`, `inspect_texture_usage` on real UE captures (D3D11, RenderDoc 1.43) |
 | Parallel windows | two windows on 2026-05-04 returned their own capture by `window_id`; an unqualified call failed with `window_id_required` |
 | RenderDuck camera | end-to-end check with `scripts/validate_replay_camera.py` (FastMCP client + image comparison); recipe path with `scripts/validate_replay_recipe.py` |
 | UE capture control | editor, PIE, standalone verified; packaged unverified |
@@ -60,7 +63,7 @@ Historically observed, re-check on the capture in hand before relying on them:
 
 ```powershell
 uv sync                                                                  # create .venv with fastmcp
-uv run python -m unittest discover -s tests -p "test_*.py"               # 129 tests
+uv run python -m unittest discover -s tests -p "test_*.py"               # 147 tests
 uv run renderdoc-mcp run-local-json get_capture_status                   # offline path
 uv run renderdoc-mcp run-mcp --transport stdio                           # MCP client transport
 uv run python scripts\install_ext.py --incremental                       # update the bridge extension

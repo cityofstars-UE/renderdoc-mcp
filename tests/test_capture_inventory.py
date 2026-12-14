@@ -72,7 +72,7 @@ class Service(_module.CaptureInventoryServiceMixin):
         self.ctx = Context(controller)
 
     def _action_type(self, unused):
-        return "Draw"
+        return "draw"
 
     def _resource_display_name(self, unused):
         return "OriginalResourceName"

@@ -173,9 +173,9 @@ class PipelineStateServiceMixin(ShaderSupportMixin):
             },
         }
         action = self.ctx.GetAction(eid)
-        action_type = self._action_type(action) if action is not None else "Action"
-        include_compute = action_type == "Dispatch"
-        include_graphics = action_type != "Dispatch"
+        action_type = self._action_type(action) if action is not None else "action"
+        include_compute = action_type == "dispatch"
+        include_graphics = action_type != "dispatch"
 
         def collect(controller):
             controller.SetFrameEvent(eid, True)

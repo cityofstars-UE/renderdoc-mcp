@@ -60,8 +60,8 @@ derives `matches`:
 
 `get_pass_packet` / `get_draw_packet` with `include_hints=true` attach this block as `ue` inside
 `data`. Hints are hints: they never change packet contents and never claim a draw belongs to the
-selected actor. Use `search_draw_events_by_ue_hint` when you actually need to locate events by
-name.
+selected actor. Use `find_events(name="*<token>*")` when you actually need to locate events by
+name: the hint names are labels, and a glob over `name` searches exactly those labels.
 
 ## Diffing
 

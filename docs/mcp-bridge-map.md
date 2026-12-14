@@ -17,7 +17,7 @@ not the tables.
 
 | Section | Count | Scope |
 | --- | --- | --- |
-| Live | 45 | 38 direct, 7 composite |
+| Live | 46 | 40 direct, 6 composite |
 | Offline | 5 | disk and saved state only |
 | Bridge-internal | 4 | dispatchable, not exposed |
 
@@ -45,8 +45,8 @@ Requires a frontend with a capture open.
 | [read_buffer](tools.md#read_buffer) | Read a live buffer range and decode it as raw, float4, uint4, int4, matrix, or structured rows. |
 | [export_capture_inventory](tools.md#export_capture_inventory) | Export all capture actions/resources or a bounded page of full pipeline bindings to JSON. |
 | [export_pixel_history](tools.md#export_pixel_history) | Export original per-fragment pixel history and rejection reasons at a mip0 pixel. |
-| [find_events](tools.md#find_events) | Find events in the live capture's action tree. Filters compose: q, marker path, exclude_markers, exclude_names (glob), types (draw\|dispatch\|copy\|clear\|resolve\|marker\|action), eid range, limit. Returns eid, name, type, flags, marker (full ancestor path: last segment is the parent, segment count is the depth) and parent_eid. Nothing is folded or hidden. |
-| [list_passes](tools.md#list_passes) | List pass markers in the live capture. |
+| [find_events](tools.md#find_events) | Find events in the live capture's action tree. Filters compose: name (the row's own label, glob when the pattern holds * or ?), exclude_names (own label, glob), eid range, limit. types is required and is a whitelist (draw\|dispatch\|copy\|clear\|resolve\|marker\|action): an empty list matches nothing. There is no path filter: locate a phase with list_marker_tree, then bound its eid_min/eid_max. Each row is eid, name, type, parent_eid - no flags, no path; the tree holds the ancestry. Nothing is folded or hidden. |
+| [list_marker_tree](tools.md#list_marker_tree) | Write the marker hierarchy to a markdown file as a nested bullet list, one line per marker with its event id range and subtree operation counts (- <label> (<first_eid>-<last_eid>) [draw N, dispatch N], two spaces per level), and return the absolute path plus marker_count/max_depth/bytes. The range feeds eid_min/eid_max; the counts answer which pass is doing the work without fetching rows. dest defaults to <capture>.marker-tree.md beside the capture; existing files need overwrite=true. max_depth omits deeper levels, limit caps markers. |
 | [debug_save_overlay](tools.md#debug_save_overlay) | Save a debug overlay texture such as Highlight Drawcall for one live event. |
 | [debug_save_texture](tools.md#debug_save_texture) | Save one live texture resource to an export file. Use type_cast (e.g. UNorm, Float, Depth) to preserve the observed view interpretation of typeless textures; omitted keeps the legacy Typeless behavior. |
 | [export_buffer](tools.md#export_buffer) | Export an exact live buffer range to a local binary file with SHA256. Length0 means the remaining resource; no bytes are truncated or embedded in the response. |
@@ -68,6 +68,8 @@ Requires a frontend with a capture open.
 | [inspect_cbuffer_values](tools.md#inspect_cbuffer_values) | Return cbuffer binding ranges and actual variable values for one stage/event. |
 | [inspect_shader](tools.md#inspect_shader) | Return a compact shader summary for one stage at one event from the live capture. |
 | [revert_shader_edit](tools.md#revert_shader_edit) | Remove a shader replacement previously applied through apply_shader_edit. |
+| [get_skill](tools.md#get_skill) | Return one skill's instructions, with relative links resolved to absolute paths so referenced files can be opened. Pass a key from list_skills. |
+| [list_skills](tools.md#list_skills) | List the skills that ship with this server: key, name, and one line saying when to load it. Load one with get_skill before working in its area; skills carry the working rules the tools do not. |
 | [inspect_texture_usage](tools.md#inspect_texture_usage) | Return a compact texture usage summary from the live capture. |
 | [attach_qrenderdoc](tools.md#attach_qrenderdoc) | Diagnose and attach to an active qrenderdoc bridge window. |
 | [compare_capture_contexts](tools.md#compare_capture_contexts) | Compare UE-side context metadata between two captures. |
@@ -75,7 +77,6 @@ Requires a frontend with a capture open.
 | [get_capture_context](tools.md#get_capture_context) | Return UE-side context metadata attached to the active live capture. |
 | [get_capture_hints](tools.md#get_capture_hints) | Return compact UE semantic hints derived from the active live capture context metadata. |
 | [list_live_windows](tools.md#list_live_windows) | List active qrenderdoc bridge windows and their window_id values. |
-| [search_draw_events_by_ue_hint](tools.md#search_draw_events_by_ue_hint) | Search live draw events using UE actor, asset, material, or component hints. |
 
 <!-- END GENERATED: map-live -->
 

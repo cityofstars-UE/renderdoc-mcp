@@ -1,43 +1,84 @@
 """Event and pass discovery services."""
 
+import os
 from fnmatch import fnmatchcase
 
 
 class EventSearchMixin:
-    """Find events in the action tree using filters that stay cheap.
+    """Find events in the action tree with filters that read one walk.
 
-    Because the tree is walked once, ``marker`` is already the full ancestor
-    path, so it also answers "which pass/stage is this" and how deep the node
-    sits. ``parent_eid`` is the one thing the path cannot express, since paths
-    carry names only; it costs nothing extra to attach and lets a caller jump to
-    the parent without a packet fetch. Nothing else is derived: no depth, no
-    sequence numbers, no duplicated parent name.
+    Selection is deliberately narrow: ``name`` reads the node's own label,
+    ``types`` reads its kind, and an eid range bounds a region that
+    ``list_marker_tree`` already located. There is no path filter and no path
+    output: a path is a rendering of the tree, and the tree has its own tool.
+
+    A row is four fields - ``eid``, ``name``, ``type``, ``parent_eid``. Siblings
+    come from ``parent_eid``, and ancestry (the thing a path used to spell out
+    on every row) comes from ``list_marker_tree``, which writes it once.
     """
 
     # Flag tokens come from RenderDoc's own ActionFlags enum, which is
     # identical for every graphics API. Matching on them keeps classification
     # backend-agnostic: no API function names are referenced anywhere here.
     _KIND_TOKENS = (
-        ("dispatch", "Dispatch"),
-        ("drawcall", "Draw"),
-        ("draw", "Draw"),
-        ("copy", "Copy"),
-        ("clear", "Clear"),
-        ("resolve", "Resolve"),
+        ("dispatch", "dispatch"),
+        ("drawcall", "draw"),
+        ("draw", "draw"),
+        ("copy", "copy"),
+        ("clear", "clear"),
+        ("resolve", "resolve"),
     )
 
     def run(self, params):
+        removed = [
+            key
+            for key in ("q", "marker", "marker_path", "exclude_markers")
+            if params.get(key) not in (None, "", [], {})
+        ]
+        if removed:
+            # Path scoping moved to list_marker_tree + an eid range; a text
+            # filter here would be a second, weaker way to say the same thing.
+            return {
+                "ok": False,
+                "mode": "summary",
+                "data": None,
+                "err": {
+                    "code": "unknown_param",
+                    "msg": (
+                        f"removed: {', '.join(removed)}. Filter by `name` (own label) and "
+                        "`eid_min`/`eid_max`; take the range from list_marker_tree."
+                    ),
+                },
+                "meta": {"cap": "active", "truncated": False},
+            }
         if not self.ctx.IsCaptureLoaded():
             return self._no_capture()
 
-        query = (params.get("q") or "").lower()
-        marker_filter = (params.get("marker") or "").lower()
-        exclude_markers = [m.lower() for m in params.get("exclude_markers", [])]
+        name_filter = (params.get("name") or "").strip().lower()
         exclude_names = [n.lower() for n in (params.get("exclude_names") or []) if n]
         wanted = {str(item).strip().lower() for item in (params.get("types") or []) if str(item).strip()}
         eid_min = int(params.get("eid_min", 0) or 0)
         eid_max = int(params.get("eid_max", 0) or 0)
         limit = int(params.get("limit", 50) or 50)
+
+        if not wanted:
+            # Types are a whitelist with no implicit default: silence here is
+            # deliberate, so the caller has to say what kind of row it wants.
+            return {
+                "ok": True,
+                "mode": "summary",
+                "data": {"count": 0, "items": []},
+                "err": None,
+                "meta": {
+                    "cap": "active",
+                    "truncated": False,
+                    "count": 0,
+                    "hint": (
+                        "types is empty, so nothing matches: pass at least one of "
+                        "draw, dispatch, copy, clear, resolve, marker, action."
+                    ),
+                },
+            }
 
         structured = self.ctx.GetStructuredFile()
         items = []
@@ -50,12 +91,6 @@ class EventSearchMixin:
             nonlocal truncated
 
             parent = stack[-1] if stack else None
-            path_parts = []
-            for node in stack:
-                label = display_name(node)
-                if label:
-                    path_parts.append(label)
-            marker_path = " / ".join(path_parts)
 
             for action in nodes:
                 name = display_name(action)
@@ -63,25 +98,24 @@ class EventSearchMixin:
                 if not self._accepts(
                     action.eventId,
                     name,
-                    marker_path,
                     kind,
-                    query,
-                    marker_filter,
-                    exclude_markers,
+                    name_filter,
                     exclude_names,
                     wanted,
                     eid_min,
                     eid_max,
                 ):
-                    visit(action.children, stack + [action])
+                    # Propagate the stop signal: ignoring it here lets every
+                    # sibling branch collect its own full page, so `limit` is
+                    # honoured per subtree instead of per call.
+                    if visit(action.children, stack + [action]):
+                        return True
                     continue
 
                 item = {
                     "eid": int(action.eventId),
                     "name": name,
                     "type": kind,
-                    "flags": str(action.flags),
-                    "marker": marker_path,
                     "parent_eid": int(parent.eventId) if parent is not None else None,
                 }
                 items.append(item)
@@ -112,7 +146,9 @@ class EventSearchMixin:
             },
         }
 
-    def list_passes(self, params):
+    def _list_passes(self, params):
+        """Flat marker rows with subtree counts. Internal: the tree carries this now."""
+
         if not self.ctx.IsCaptureLoaded():
             return self._no_capture()
 
@@ -154,30 +190,166 @@ class EventSearchMixin:
             },
         }
 
+    def list_marker_tree(self, params):
+        """Write the marker hierarchy as a nested markdown list, one file per call.
+
+        Each entry carries three things a flat list cannot: its nesting, its
+        event id range, and the draw/dispatch counts of its subtree. The range
+        turns a line back into an ``eid_min``/``eid_max`` query; the counts
+        answer "which pass is doing the work" without fetching any rows.
+        """
+
+        if not self.ctx.IsCaptureLoaded():
+            return self._no_capture()
+
+        limit = int(params.get("limit", 5000) or 5000)
+        raw_depth = params.get("max_depth")
+        max_depth = int(raw_depth) if raw_depth not in (None, "", 0) else 0
+        overwrite = bool(params.get("overwrite", False))
+
+        capture_path = self.ctx.GetCaptureFilename() or "capture"
+        dest = params.get("dest")
+        if not dest:
+            folder = os.path.dirname(os.path.abspath(capture_path))
+            stem = os.path.splitext(os.path.basename(capture_path))[0] or "capture"
+            dest = os.path.join(folder, stem + ".marker-tree.md")
+        path = os.path.abspath(str(dest))
+        if os.path.exists(path) and not overwrite:
+            return {
+                "ok": False,
+                "mode": "summary",
+                "data": {"path": path},
+                "err": {
+                    "code": "destination_exists",
+                    "msg": "Pass overwrite=true to replace " + path,
+                },
+                "meta": {"cap": "active", "truncated": False},
+            }
+
+        structured = self.ctx.GetStructuredFile()
+        ends = {}
+
+        def display_name(node):
+            return node.customName or node.GetName(structured)
+
+        def end_of(node):
+            """Last event id in this subtree; memoised so the walk stays linear."""
+            eid = int(node.eventId)
+            if eid in ends:
+                return ends[eid]
+            if not node.children:
+                ends[eid] = eid
+            else:
+                ends[eid] = max(end_of(child) for child in node.children)
+            return ends[eid]
+
+        tallies = {}
+
+        def counts_of(node):
+            """Operation counts for this subtree; memoised, bottom-up, linear."""
+
+            eid = int(node.eventId)
+            if eid in tallies:
+                return tallies[eid]
+            counts = {"draw": 0, "dispatch": 0, "copy": 0, "clear": 0, "resolve": 0}
+            for child in node.children:
+                child_counts = counts_of(child)
+                for key in counts:
+                    counts[key] += child_counts[key]
+            kind = self._action_type(node)
+            if kind in counts:
+                counts[kind] += 1
+            tallies[eid] = counts
+            return counts
+
+        lines = []
+        state = {"markers": 0, "depth": 0, "truncated": False}
+
+        def walk(nodes, depth):
+            for action in nodes:
+                if not action.children:
+                    continue
+                if max_depth and depth >= max_depth:
+                    continue
+                if len(lines) >= limit:
+                    state["truncated"] = True
+                    return True
+                label = display_name(action) or "<unnamed>"
+                counts = counts_of(action)
+                parts = ["draw {}".format(counts["draw"]), "dispatch {}".format(counts["dispatch"])]
+                parts.extend(
+                    "{} {}".format(key, counts[key])
+                    for key in ("copy", "clear", "resolve")
+                    if counts[key]
+                )
+                lines.append(
+                    "{}- {} ({}-{}) [{}]".format(
+                        "  " * depth, label, int(action.eventId), end_of(action), ", ".join(parts)
+                    )
+                )
+                state["markers"] += 1
+                state["depth"] = max(state["depth"], depth + 1)
+                if walk(action.children, depth + 1):
+                    return True
+            return False
+
+        walk(self.ctx.CurRootActions(), 0)
+
+        body = ["# Marker tree: " + os.path.basename(capture_path), ""]
+        body.append("{} markers, {} level(s).".format(state["markers"], state["depth"]))
+        body.append("")
+        body.extend(lines)
+        if state["truncated"]:
+            body.append("")
+            body.append("> Truncated at the `limit` of {} markers.".format(limit))
+
+        parent = os.path.dirname(path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        temporary = path + ".tmp"
+        with open(temporary, "w", encoding="utf-8") as stream:
+            stream.write("\n".join(body) + "\n")
+        os.replace(temporary, path)
+
+        return {
+            "ok": True,
+            "mode": "summary",
+            "data": {
+                "path": path,
+                "marker_count": state["markers"],
+                "max_depth": state["depth"],
+                "bytes": os.path.getsize(path),
+                "truncated": state["truncated"],
+            },
+            "err": None,
+            "meta": {"cap": "active", "truncated": state["truncated"], "count": state["markers"]},
+        }
+
     @classmethod
     def _accepts(
         cls,
         event_id,
         name,
-        marker_path,
         kind,
-        query,
-        marker_filter,
-        exclude_markers,
+        name_filter,
         exclude_names,
         wanted,
         eid_min,
         eid_max,
     ):
-        if wanted and kind.lower() not in wanted:
+        if kind.lower() not in wanted:
             return False
         if cls._name_excluded(name, exclude_names):
             return False
-        if marker_filter and marker_filter not in marker_path.lower() and marker_filter not in (name or "").lower():
-            # A marker matches its own subtree, including itself: asking for
-            # marker="VisBuffer" must not silently drop the VisBuffer node.
+        if name_filter and not cls._name_matches(name, [name_filter]):
+            # Own label only. A row's position is not a filter here: take the
+            # eid range from list_marker_tree and bound it instead.
             return False
-        return cls._matches(event_id, name, marker_path, query, exclude_markers, eid_min, eid_max)
+        if eid_min and event_id < eid_min:
+            return False
+        if eid_max and event_id > eid_max:
+            return False
+        return True
 
     @staticmethod
     def _name_matches(name, patterns):
@@ -199,25 +371,6 @@ class EventSearchMixin:
         if not patterns:
             return False
         return EventSearchMixin._name_matches(name, patterns)
-
-    @staticmethod
-    def _matches(event_id, name, marker_path, query, exclude_markers, eid_min, eid_max):
-        """Range, text, and path unsubscribe checks; the marker filter lives in `_accepts`."""
-
-        if eid_min and event_id < eid_min:
-            return False
-        if eid_max and event_id > eid_max:
-            return False
-
-        marker_l = marker_path.lower()
-        name_l = (name or "").lower()
-
-        if query and query not in name_l and query not in marker_l:
-            return False
-        for text in exclude_markers:
-            if text and text in marker_l:
-                return False
-        return True
 
     @classmethod
     def _flag_kind(cls, flags):
@@ -241,8 +394,8 @@ class EventSearchMixin:
         if kind:
             return kind
         if len(action.children) > 0:
-            return "Marker"
-        return "Action"
+            return "marker"
+        return "action"
 
     def _summarize_marker(self, name, eid, children):
         stats = {
@@ -259,15 +412,15 @@ class EventSearchMixin:
             for action in actions:
                 stats["child"] += 1
                 kind = self._action_type(action)
-                if kind == "Draw":
+                if kind == "draw":
                     stats["draw"] += 1
-                elif kind == "Dispatch":
+                elif kind == "dispatch":
                     stats["dispatch"] += 1
-                elif kind == "Copy":
+                elif kind == "copy":
                     stats["copy"] += 1
-                elif kind == "Clear":
+                elif kind == "clear":
                     stats["clear"] += 1
-                elif kind == "Resolve":
+                elif kind == "resolve":
                     stats["resolve"] += 1
                 else:
                     stats["action"] += 1

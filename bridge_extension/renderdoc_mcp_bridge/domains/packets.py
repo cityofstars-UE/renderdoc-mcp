@@ -64,7 +64,7 @@ class PacketServiceMixin:
         root_marker = markers[0] if markers else None
         owner_actions = parent_marker.children if parent_marker is not None else self.ctx.CurRootActions()
         ordered = self._flatten_non_marker_actions(owner_actions)
-        draw_dispatch = [item for item in ordered if self._action_type(item) in ("Draw", "Dispatch")]
+        draw_dispatch = [item for item in ordered if self._action_type(item) in ("draw", "dispatch")]
 
         index = None
         prev_item = None
@@ -142,7 +142,7 @@ class PacketServiceMixin:
 
         pass_entry = None
         if marker:
-            summary = self.list_passes({"marker": marker, "limit": 1})
+            summary = self._list_passes({"marker": marker, "limit": 1})
             items = summary["data"]["items"]
             if items:
                 pass_entry = items[0]
@@ -209,7 +209,7 @@ class PacketServiceMixin:
 
         pipe = self.inspect_pipeline_state({"eid": eid})
         kind = self._action_type(action)
-        if kind == "Dispatch":
+        if kind == "dispatch":
             shader = self.inspect_shader({"eid": eid, "stage": "cs"})
         else:
             shader = self.inspect_shader({"eid": eid, "stage": "ps"})
@@ -437,7 +437,7 @@ class PacketServiceMixin:
         def visit(node):
             for child in node.children:
                 kind = self._action_type(child)
-                if kind in ("Draw", "Dispatch"):
+                if kind in ("draw", "dispatch"):
                     return child.eventId
                 if len(child.children) > 0:
                     found = visit(child)
@@ -490,7 +490,7 @@ class PacketServiceMixin:
             controller.SetFrameEvent(eid, True)
             pipe = controller.GetPipelineState()
 
-            if kind == "Dispatch":
+            if kind == "dispatch":
                 stages = [("CS", rd.ShaderStage.Compute)]
             else:
                 stages = [
@@ -537,7 +537,7 @@ class PacketServiceMixin:
                 packet["in_tex_meta"]["total_bindings"] += stage_binding_count
 
             try:
-                if kind != "Dispatch":
+                if kind != "dispatch":
                     for idx, rid in enumerate(action.outputs):
                         rid_str = str(rid)
                         if not rid_str or "Null" in rid_str or rid_str == "ResourceId::0":
@@ -579,7 +579,7 @@ class PacketServiceMixin:
             except Exception as exc:
                 self._warn_swallow("packets.event_io.outputs", exc)
 
-            uav_stages = [("CS", rd.ShaderStage.Compute)] if kind == "Dispatch" else [("PS", rd.ShaderStage.Pixel)]
+            uav_stages = [("CS", rd.ShaderStage.Compute)] if kind == "dispatch" else [("PS", rd.ShaderStage.Pixel)]
             for stage_name, stage in uav_stages:
                 stage_binding_count = 0
                 try:

@@ -1,12 +1,12 @@
 """`find_events` must place events in the action tree and compose filters by AND.
 
 Marker detection used to test ``flags == 0``, which is never true for markers,
-so every marker path came back empty and marker filtering silently matched
+so every marker path came back empty and marker_path filtering silently matched
 nothing. The tests below pin that structural rule, pin the type classifier, and
 pin how the filters combine: every parameter is checked independently and any
-one rejection drops the node. They also cover an asymmetry that is easy to miss
-- ``exclude_names`` drops only the node itself while ``exclude_markers`` drops
-the whole subtree - because both read different fields of the same string.
+one rejection drops the row. They also pin the split between the two text
+filters - ``name`` reads the row's own label, ``marker_path`` reads its
+ancestors, and neither looks at the other's field.
 """
 
 import importlib.util
@@ -125,9 +125,13 @@ def _vk_tree():
     ]
 
 
+ALL_TYPES = ["draw", "dispatch", "copy", "clear", "resolve", "marker", "action"]
+
+
 def _run(tree, **params):
     service = EventSearchMixin()
     service.ctx = _Ctx(tree)
+    params.setdefault("types", ALL_TYPES)
     params.setdefault("limit", 200)
     return service.run(params)
 
@@ -136,35 +140,53 @@ def _eids(result):
     return [item["eid"] for item in result["data"]["items"]]
 
 
-class MarkerPathTests(unittest.TestCase):
-    def test_marker_path_is_populated_for_nested_events(self):
+class RowTests(unittest.TestCase):
+    def test_parent_eid_links_a_row_to_its_marker(self):
         result = _run(_d3d_tree())
         leaf = next(item for item in result["data"]["items"] if item["eid"] == 151)
-        self.assertEqual(leaf["marker"], "Frame 4820 / Nanite::VisBuffer")
-        self.assertEqual(leaf["type"], "Dispatch")
-
-    def test_marker_filter_matches_a_subtree(self):
-        result = _run(_d3d_tree(), marker="nanite")
-        self.assertEqual(_eids(result), [150, 151])
-
-    def test_marker_keyword_matches_every_descendant(self):
-        result = _run(_d3d_tree(), marker="Frame 4820")
-        self.assertIn(121, _eids(result))
-        self.assertIn(151, _eids(result))
+        self.assertEqual(leaf["parent_eid"], 150)
+        self.assertEqual(leaf["type"], "dispatch")
+        self.assertEqual(sorted(leaf), ["eid", "name", "parent_eid", "type"])
 
     def test_marker_nodes_are_classified_as_markers(self):
         result = _run(_d3d_tree())
         kinds = {item["eid"]: item["type"] for item in result["data"]["items"]}
-        self.assertEqual(kinds[120], "Marker")
-        self.assertEqual(kinds[150], "Marker")
-        self.assertEqual(kinds[112], "Action")
+        self.assertEqual(kinds[120], "marker")
+        self.assertEqual(kinds[150], "marker")
+        self.assertEqual(kinds[112], "action")
 
-    def test_text_query_matches_marker_path(self):
-        result = _run(_d3d_tree(), q="nanite")
-        self.assertEqual(_eids(result), [150, 151])
+    def test_name_filter_reads_only_the_node_label(self):
+        result = _run(_d3d_tree(), name="nanite")
+        self.assertEqual(_eids(result), [150], "the dispatch below it is a path hit, not a label hit")
+
+    def test_name_filter_accepts_a_glob(self):
+        result = _run(_d3d_tree(), name="*endevent*")
+        self.assertEqual(_eids(result), [112, 122], "wildcards glob, like exclude_names")
+
+    def test_removed_params_are_rejected_instead_of_ignored(self):
+        """Path scoping moved to list_marker_tree plus an eid range."""
+
+        for stale in (
+            {"q": "nanite"},
+            {"marker": "nanite"},
+            {"marker_path": "nanite"},
+            {"exclude_markers": ["nanite"]},
+        ):
+            with self.subTest(stale=stale):
+                result = _run(_d3d_tree(), **stale)
+                self.assertFalse(result["ok"], stale)
+                self.assertEqual(result["err"]["code"], "unknown_param", stale)
 
 
 class FilterTests(unittest.TestCase):
+    def test_empty_types_matches_nothing(self):
+        """Types are a whitelist with no implicit default, so silence must be explicit."""
+
+        result = _run(_d3d_tree(), types=[])
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["data"]["count"], 0)
+        self.assertIn("types is empty", result["meta"]["hint"])
+
     def test_type_filter_keeps_only_requested_kinds(self):
         result = _run(_d3d_tree(), types=["draw", "dispatch"])
         self.assertEqual(_eids(result), [121, 131, 132, 151])
@@ -181,27 +203,23 @@ class FilterTests(unittest.TestCase):
         self.assertNotIn(112, _eids(result))
 
     def test_filters_compose_with_and(self):
-        result = _run(_d3d_tree(), q="nanite", types=["dispatch"])
+        result = _run(_d3d_tree(), eid_min=150, types=["dispatch"])
         self.assertEqual(_eids(result), [151], "both conditions must hold at once")
 
+    def test_eid_range_is_inclusive_at_both_ends(self):
+        result = _run(_d3d_tree(), eid_min=121, eid_max=132, types=["draw", "dispatch"])
+        self.assertEqual(_eids(result), [121, 131, 132])
+
     def test_exclude_names_drops_only_the_node_not_its_subtree(self):
-        """Measured on a live capture: q=Nanite + exclude_names=[Nanite] keeps the children."""
+        """Measured on a live capture: a phase's contents minus the marker row itself."""
 
-        result = _run(_d3d_tree(), q="nanite", exclude_names=["nanite"])
-        self.assertEqual(_eids(result), [151], "the child survives because its path still matches")
-
-    def test_exclude_markers_drops_the_whole_subtree(self):
-        """The mirror of the test above, and the reason the two are not interchangeable."""
-
-        result = _run(_d3d_tree(), q="nanite", exclude_markers=["nanite"])
-        self.assertEqual(
-            _eids(result),
-            [150],
-            "path-based exclusion prunes descendants but leaves the node whose own name matched",
-        )
+        result = _run(_d3d_tree(), eid_min=150, eid_max=151, exclude_names=["nanite"])
+        eids = _eids(result)
+        self.assertNotIn(150, eids, "the marker's own label is vetoed")
+        self.assertIn(151, eids, "its child survives because exclusion reads labels, not ids")
 
     def test_vulkan_shape_filters_the_same_way(self):
-        result = _run(_vk_tree(), q="depth", types=["draw"])
+        result = _run(_vk_tree(), types=["draw"], eid_min=220)
         self.assertEqual(_eids(result), [221])
 
     def test_type_filter_never_hides_children_of_rejected_parents(self):
@@ -210,6 +228,22 @@ class FilterTests(unittest.TestCase):
         self.assertIn(141, eids, "a rejected parent must not take its child with it")
         self.assertNotIn(140, eids)
         self.assertNotIn(151, eids)
+
+    def test_limit_stops_the_whole_walk_not_each_branch(self):
+        """A discarded stop signal let every sibling subtree collect its own page."""
+
+        tree = [
+            _marker(
+                10,
+                "Pass A",
+                [_leaf(11, "a", "Drawcall"), _leaf(12, "b", "Drawcall"), _leaf(13, "c", "Drawcall")],
+            ),
+            _marker(20, "Pass B", [_leaf(21, "d", "Drawcall"), _leaf(22, "e", "Drawcall")]),
+        ]
+        result = _run(tree, types=["draw"], limit=2)
+        self.assertEqual(_eids(result), [11, 12], "the second root must not restart the count")
+        self.assertEqual(result["data"]["count"], 2)
+        self.assertTrue(result["meta"]["truncated"])
 
 
 if __name__ == "__main__":

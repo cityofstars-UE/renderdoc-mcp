@@ -55,11 +55,17 @@ class _RecordingClient:
                 "data": {
                     "items": [
                         {
-                            "eid": len(self.calls),
-                            "name": "DrawIndexed",
+                            "eid": 1,
+                            "name": "DrawIndexedInstanced(96, 1, 0, 0, 0) MI_ToonFace",
                             "type": "Draw",
-                            "marker": params.get("q"),
-                        }
+                            "parent_eid": 2,
+                        },
+                        {
+                            "eid": 2,
+                            "name": "BP_ToonDisplay",
+                            "type": "Marker",
+                            "parent_eid": None,
+                        },
                     ]
                 },
             }
@@ -90,7 +96,6 @@ class RuntimeTests(unittest.TestCase):
         self.assertIn("attach_qrenderdoc", registry.handlers)
         self.assertIn("connect_live_bridge", registry.handlers)
         self.assertIn("close_capture", registry.handlers)
-        self.assertIn("search_draw_events_by_ue_hint", registry.handlers)
 
     def test_live_registry_exposes_event_output_export_tool(self):
         registry = runtime.LiveToolRegistry(client=object())
@@ -180,22 +185,3 @@ class RuntimeTests(unittest.TestCase):
 
         self.assertEqual(result, {"ok": True})
         self.assertEqual(client.calls, [("open_capture", {"path": "D:/caps/a.rdc"}, "win-a")])
-
-    def test_search_draw_events_by_ue_hint_expands_asset_and_material_terms(self):
-        client = _RecordingClient()
-        registry = runtime.LiveToolRegistry(client=client)
-
-        result = registry.invoke(
-            "search_draw_events_by_ue_hint",
-            {
-                "asset_path": "/Toon/Render/Blueprints/BP_ToonDisplay.BP_ToonDisplay",
-                "material_name": "MI_ToonFace",
-                "window_id": "win-a",
-                "limit": 10,
-            },
-        )
-
-        self.assertTrue(result["ok"])
-        queries = [call[1]["q"] for call in client.calls if call[0] == "find_events"]
-        self.assertIn("MI_ToonFace", queries)
-        self.assertIn("BP_ToonDisplay", queries)

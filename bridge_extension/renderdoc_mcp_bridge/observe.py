@@ -13,10 +13,12 @@ from .domains.resource_support import ResourceSupportMixin
 from .domains.search import EventSearchMixin
 from .domains.shader import ShaderServiceMixin
 from .domains.shader_debug import ShaderDebugServiceMixin
+from .domains.skills import SkillServiceMixin
 from .domains.texture import TextureServiceMixin
 
 
 class ObserveService(
+    SkillServiceMixin,
     PostVSExportServiceMixin,
     ShaderDebugServiceMixin,
     CaptureInventoryServiceMixin,

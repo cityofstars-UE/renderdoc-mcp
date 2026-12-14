@@ -16,7 +16,7 @@ V1_SUMMARY_TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec("open_capture", True, "Open a capture and return only high-level facts."),
     ToolSpec("get_capture_status", True, "Return current capture status."),
     ToolSpec("find_events", True, "Find candidate events using compact filters."),
-    ToolSpec("list_passes", True, "List pass markers with compact counts."),
+    ToolSpec("list_marker_tree", True, "Write the marker tree, with per-node draw/dispatch counts, to a markdown file and return its path."),
     ToolSpec(
         "inspect_pipeline_state",
         True,
@@ -98,13 +98,35 @@ LIVE_BRIDGE_TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         "find_events",
         True,
-        "Find events in the live capture's action tree. Filters compose: q, marker path, exclude_markers, "
-        "exclude_names (glob), types (draw|dispatch|copy|clear|resolve|marker|action), eid range, limit. "
-        "Returns eid, name, type, flags, marker (full ancestor path: last segment is the parent, segment "
-        "count is the depth) and parent_eid. Nothing is folded or hidden.",
+        "Find events in the live capture's action tree. Filters compose: name (the row's own label, glob "
+        "when the pattern holds * or ?), exclude_names (own label, glob), eid range, limit. types is "
+        "required and is a whitelist (draw|dispatch|copy|clear|resolve|marker|action): an empty list "
+        "matches nothing. There is no path filter: locate a phase with list_marker_tree, then bound its "
+        "eid_min/eid_max. Each row is eid, name, type, parent_eid - no flags, no path; the tree holds the "
+        "ancestry. Nothing is folded or hidden.",
     ),
-    ToolSpec("search_draw_events_by_ue_hint", True, "Search live draw events using UE actor, asset, material, or component hints."),
-    ToolSpec("list_passes", True, "List pass markers in the live capture."),
+    ToolSpec(
+        "list_skills",
+        True,
+        "List the skills that ship with this server: key, name, and one line saying when to load it. "
+        "Load one with get_skill before working in its area; skills carry the working rules the tools do not.",
+    ),
+    ToolSpec(
+        "get_skill",
+        True,
+        "Return one skill's instructions, with relative links resolved to absolute paths so referenced "
+        "files can be opened. Pass a key from list_skills.",
+    ),
+    ToolSpec(
+        "list_marker_tree",
+        True,
+        "Write the marker hierarchy to a markdown file as a nested bullet list, one line per marker with "
+        "its event id range and subtree operation counts (- <label> (<first_eid>-<last_eid>) [draw N, "
+        "dispatch N], two spaces per level), and return the absolute path plus marker_count/max_depth/bytes. "
+        "The range feeds eid_min/eid_max; the counts answer which pass is doing the work without fetching "
+        "rows. dest defaults to <capture>.marker-tree.md beside the capture; existing files need "
+        "overwrite=true. max_depth omits deeper levels, limit caps markers.",
+    ),
     ToolSpec(
         "inspect_pipeline_state",
         True,

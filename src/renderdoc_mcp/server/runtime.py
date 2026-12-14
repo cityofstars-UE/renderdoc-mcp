@@ -161,8 +161,7 @@ class LiveToolRegistry:
             "get_capture_hints": self._get_capture_hints,
             "compare_capture_contexts": self._compare_capture_contexts,
             "find_events": self._find_events,
-            "search_draw_events_by_ue_hint": self._search_draw_events_by_ue_hint,
-            "list_passes": self._list_passes,
+            "list_marker_tree": self._list_marker_tree,
             "get_frame_packet": self._get_frame_packet,
             "get_pass_packet": self._get_pass_packet,
             "get_draw_packet": self._get_draw_packet,
@@ -188,6 +187,8 @@ class LiveToolRegistry:
             "export_capture_inventory": self._export_capture_inventory,
             "export_pixel_history": self._export_pixel_history,
             "export_shader_debug_trace": self._export_shader_debug_trace,
+            "list_skills": self._list_skills,
+            "get_skill": self._get_skill,
         }
 
     def invoke(self, method: str, params: dict[str, Any] | None = None) -> Any:
@@ -371,78 +372,17 @@ class LiveToolRegistry:
         clean_params, window_id = self._split_window_params(params)
         return self.client.call("find_events", clean_params, window_id=window_id)
 
-    def _search_draw_events_by_ue_hint(self, params: dict[str, Any]) -> Any:
+    def _list_skills(self, params: dict[str, Any]) -> Any:
         clean_params, window_id = self._split_window_params(params)
-        if not self.available(window_id):
-            return _live_bridge_unavailable(self.client, window_id=window_id)
+        return self.client.call("list_skills", clean_params, window_id=window_id)
 
-        terms = _ue_hint_terms(
-            actor_label=clean_params.get("actor_label"),
-            material_name=clean_params.get("material_name"),
-            asset_path=clean_params.get("asset_path") or clean_params.get("ue_asset_path"),
-            component_name=clean_params.get("component_name"),
-        )
-        if not terms:
-            return _error_envelope(
-                "missing_args",
-                "Provide at least one of actor_label, material_name, asset_path, or component_name.",
-                cap="active",
-            )
-
-        per_term_limit = max(1, int(clean_params.get("per_term_limit", 25) or 25))
-        final_limit = max(1, int(clean_params.get("limit", 50) or 50))
-        exclude_markers = clean_params.get("exclude_markers") or []
-        seen: set[int] = set()
-        items: list[dict[str, Any]] = []
-        term_results: list[dict[str, Any]] = []
-        try:
-            for term in terms:
-                result = self.client.call(
-                    "find_events",
-                    {
-                        "q": term,
-                        "exclude_markers": exclude_markers,
-                        "limit": per_term_limit,
-                    },
-                    window_id=window_id,
-                )
-                data = result.get("data") or {}
-                matched_items = data.get("items") or []
-                term_results.append({"term": term, "count": len(matched_items)})
-                for item in matched_items:
-                    eid = int(item.get("eid") or 0)
-                    if eid in seen:
-                        continue
-                    kind = str(item.get("type") or "")
-                    if kind and kind not in {"Draw", "Dispatch", "Action"}:
-                        continue
-                    seen.add(eid)
-                    enriched = dict(item)
-                    enriched["matched_term"] = term
-                    items.append(enriched)
-                    if len(items) >= final_limit:
-                        break
-                if len(items) >= final_limit:
-                    break
-        except LiveBridgeError as exc:
-            return _live_bridge_unavailable(self.client, window_id=window_id, msg=str(exc))
-
-        return {
-            "ok": True,
-            "mode": "summary",
-            "data": {
-                "count": len(items),
-                "items": items,
-                "terms": terms,
-                "term_results": term_results,
-            },
-            "err": None,
-            "meta": {"cap": "active", "truncated": len(items) >= final_limit},
-        }
-
-    def _list_passes(self, params: dict[str, Any]) -> Any:
+    def _get_skill(self, params: dict[str, Any]) -> Any:
         clean_params, window_id = self._split_window_params(params)
-        return self.client.call("list_passes", clean_params, window_id=window_id)
+        return self.client.call("get_skill", clean_params, window_id=window_id)
+
+    def _list_marker_tree(self, params: dict[str, Any]) -> Any:
+        clean_params, window_id = self._split_window_params(params)
+        return self.client.call("list_marker_tree", clean_params, window_id=window_id)
 
     def _inspect_pipeline_state(self, params: dict[str, Any]) -> Any:
         clean_params, window_id = self._split_window_params(params)
@@ -664,40 +604,6 @@ def _live_bridge_unavailable(
         ],
     }
     return result
-
-
-def _ue_hint_terms(
-    *,
-    actor_label: Any = None,
-    material_name: Any = None,
-    asset_path: Any = None,
-    component_name: Any = None,
-) -> list[str]:
-    raw_terms = [
-        str(item).strip()
-        for item in (actor_label, material_name, component_name)
-        if item is not None and str(item).strip()
-    ]
-    if asset_path is not None and str(asset_path).strip():
-        text = str(asset_path).strip()
-        raw_terms.append(text)
-        leaf = text.rsplit("/", 1)[-1]
-        raw_terms.append(leaf)
-        raw_terms.append(leaf.split(".")[-1])
-        raw_terms.append(leaf.split(".")[0])
-
-    seen: set[str] = set()
-    terms: list[str] = []
-    for term in raw_terms:
-        cleaned = term.strip()
-        if not cleaned:
-            continue
-        key = cleaned.lower()
-        if key in seen:
-            continue
-        seen.add(key)
-        terms.append(cleaned)
-    return terms
 
 
 def maybe_create_fastmcp() -> Any | None:
@@ -959,11 +865,9 @@ def maybe_create_fastmcp() -> Any | None:
 
     @app.tool(description=descriptions["find_events"])
     def find_events(
-        q: str | None = None,
-        marker: str | None = None,
-        exclude_markers: list[str] | None = None,
+        types: list[str],
+        name: str | None = None,
         exclude_names: list[str] | None = None,
-        types: list[str] | None = None,
         eid_min: int | None = None,
         eid_max: int | None = None,
         limit: int = 50,
@@ -972,11 +876,9 @@ def maybe_create_fastmcp() -> Any | None:
         return live.require(
             "find_events",
             {
-                "q": q,
-                "marker": marker,
-                "exclude_markers": exclude_markers or [],
+                "name": name,
                 "exclude_names": exclude_names or [],
-                "types": types or [],
+                "types": types,
                 "eid_min": eid_min,
                 "eid_max": eid_max,
                 "limit": limit,
@@ -984,42 +886,38 @@ def maybe_create_fastmcp() -> Any | None:
             },
         )
 
-    @app.tool(description=descriptions["search_draw_events_by_ue_hint"])
-    def search_draw_events_by_ue_hint(
-        actor_label: str | None = None,
-        material_name: str | None = None,
-        asset_path: str | None = None,
-        component_name: str | None = None,
-        limit: int = 50,
-        per_term_limit: int = 25,
-        exclude_markers: list[str] | None = None,
+    @app.tool(description=descriptions["list_skills"])
+    def list_skills(window_id: str | None = None) -> Any:
+        return live.require("list_skills", {"window_id": window_id})
+
+    @app.tool(description=descriptions["get_skill"])
+    def get_skill(
+        key: str,
         window_id: str | None = None,
     ) -> Any:
         return live.require(
-            "search_draw_events_by_ue_hint",
+            "get_skill",
             {
-                "actor_label": actor_label,
-                "material_name": material_name,
-                "asset_path": asset_path,
-                "component_name": component_name,
-                "limit": limit,
-                "per_term_limit": per_term_limit,
-                "exclude_markers": exclude_markers or [],
+                "key": key,
                 "window_id": window_id,
             },
         )
 
-    @app.tool(description=descriptions["list_passes"])
-    def list_passes(
-        marker: str | None = None,
-        limit: int = 50,
+    @app.tool(description=descriptions["list_marker_tree"])
+    def list_marker_tree(
+        dest: str | None = None,
+        max_depth: int | None = None,
+        limit: int = 5000,
+        overwrite: bool = False,
         window_id: str | None = None,
     ) -> Any:
         return live.require(
-            "list_passes",
+            "list_marker_tree",
             {
-                "marker": marker,
+                "dest": dest,
+                "max_depth": max_depth,
                 "limit": limit,
+                "overwrite": overwrite,
                 "window_id": window_id,
             },
         )

@@ -76,7 +76,6 @@ class ClassificationTests(unittest.TestCase):
         self.assertIn("get_draw_packet", direct)
         self.assertIn("get_capture_status", direct)
         self.assertIn("attach_qrenderdoc", composite)
-        self.assertIn("search_draw_events_by_ue_hint", composite)
         self.assertIn("list_captures", offline)
         self.assertEqual(
             set(self.categories.bridge_only),

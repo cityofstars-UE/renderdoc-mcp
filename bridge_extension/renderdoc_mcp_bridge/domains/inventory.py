@@ -136,7 +136,7 @@ class CaptureInventoryServiceMixin:
             for action in nodes:
                 children = list(action.children)
                 name = action.customName or action.GetName(structured)
-                kind = "Marker" if children else self._action_type(action)
+                kind = "marker" if children else self._action_type(action)
                 record = {"eid": int(action.eventId), "name": name, "kind": kind,
                           "flags": str(action.flags), "parents": list(parents),
                           "children": [int(child.eventId) for child in children],
@@ -149,7 +149,7 @@ class CaptureInventoryServiceMixin:
                     if hasattr(action, field):
                         record[field] = _plain(getattr(action, field))
                 actions.append(record)
-                if not children and kind in ("Draw", "Dispatch"):
+                if not children and kind in ("draw", "dispatch"):
                     live_actions.append((action, record))
                 visit(children, parents + [int(action.eventId)])
 
@@ -187,7 +187,7 @@ class CaptureInventoryServiceMixin:
                 entry = {"eid": record["eid"], "name": record["name"], "kind": record["kind"], "stages": {}, "errors": []}
                 controller.SetFrameEvent(record["eid"], False)
                 pipe = controller.GetPipelineState()
-                stages = [("CS", rd.ShaderStage.Compute)] if record["kind"] == "Dispatch" else self._binding_stages()[:-1]
+                stages = [("CS", rd.ShaderStage.Compute)] if record["kind"] == "dispatch" else self._binding_stages()[:-1]
                 for stage_name, stage in stages:
                     shader = pipe.GetShader(stage)
                     if str(shader) in ("ResourceId::Null", "ResourceId::0", "None"):

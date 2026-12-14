@@ -1,14 +1,14 @@
 """`find_events` and the packet layer must agree on where an event sits.
 
-``get_draw_packet.context`` already reports ``marker_path`` and the enclosing
-marker. ``find_events`` returns the same two facts inline so a caller does not
-need one packet call per event just to learn its parent (the N+1 pattern). That
-only helps if both sides compute them the same way - otherwise callers get two
-answers for one question.
+``get_draw_packet.context`` reports the enclosing marker and its path text;
+``find_events`` reports only the id of that parent. The id is the part that has
+to agree, because it is what a caller uses to jump; the path text is no longer
+returned per row at all, since ``list_marker_tree`` writes the hierarchy once
+instead of repeating it on every event.
 
-Everything else (depth, sequence numbers, the parent's name) is deliberately
-absent: ``marker`` already ends with the parent's name and its segment count is
-the depth, so the numbers would be duplicates of a field the caller already has.
+A row is exactly ``eid``, ``name``, ``type``, ``parent_eid``. Everything else
+(depth, sequence numbers, flags, the parent's name) is either derivable or a
+duplicate of the tree file.
 """
 
 import importlib.util
@@ -20,6 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DOMAINS = ROOT / "bridge_extension" / "renderdoc_mcp_bridge" / "domains"
 MODULE = "bridge_search_fields_under_test"
+
 
 def _load(name, filename):
     """Load a domain module with a throwaway ``renderdoc`` stub, then drop it.
@@ -116,7 +117,12 @@ def _tree():
 class FieldParityTests(unittest.TestCase):
     def setUp(self):
         self.service = _Service(_tree())
-        self.items = {item["eid"]: item for item in self.service.run({"limit": 200})["data"]["items"]}
+        self.items = {
+            item["eid"]: item
+            for item in self.service.run(
+                {"types": ["draw", "dispatch", "copy", "clear", "resolve", "marker", "action"], "limit": 200}
+            )["data"]["items"]
+        }
 
     def test_parent_points_at_the_enclosing_node(self):
         self.assertIsNone(self.items[1]["parent_eid"])
@@ -128,24 +134,15 @@ class FieldParityTests(unittest.TestCase):
             context = self.service._pass_context_for_eid(eid)
             self.assertEqual(item["parent_eid"], (context["parent_pass"] or {}).get("eid"), f"eid {eid}")
 
-    def test_marker_path_matches_the_packet_layer(self):
-        for eid, item in self.items.items():
-            self.assertEqual(item["marker"], self.service._pass_context_for_eid(eid)["marker_path"], f"eid {eid}")
+    def test_a_row_is_exactly_four_fields(self):
+        for item in self.items.values():
+            self.assertEqual(sorted(item), ["eid", "name", "parent_eid", "type"])
 
-    def test_marker_ends_with_the_parent_name(self):
-        for eid, item in self.items.items():
-            if item["parent_eid"] is None:
-                self.assertEqual(item["marker"], "")
-                continue
-            parent = self.items[item["parent_eid"]]
-            self.assertEqual(item["marker"].split(" / ")[-1], parent["name"], f"eid {eid}")
-
-    def test_no_derived_fields_are_returned(self):
-        """Depth and sequence numbers are duplicates or noise; keep the payload lean."""
+    def test_flags_and_path_are_not_returned(self):
+        """Both are either derivable or held by list_marker_tree; per-row copies are noise."""
 
         for item in self.items.values():
-            for gone in ("depth", "parent_name", "scope_eid", "draw_dispatch_index",
-                         "draw_dispatch_count", "index", "count"):
+            for gone in ("flags", "marker_path", "marker", "depth", "parent_name", "index"):
                 self.assertNotIn(gone, item)
 
 

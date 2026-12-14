@@ -26,7 +26,7 @@ class RequestHandler:
             "load_latest_capture": capture_service.load_latest_capture,
             "wait_for_new_capture": capture_service.wait_for_new_capture,
             "find_events": observe_service.run,
-            "list_passes": observe_service.list_passes,
+            "list_marker_tree": observe_service.list_marker_tree,
             "get_frame_packet": observe_service.get_frame_packet,
             "get_pass_packet": observe_service.get_pass_packet,
             "get_draw_packet": observe_service.get_draw_packet,
@@ -55,6 +55,8 @@ class RequestHandler:
             "export_capture_inventory": observe_service.export_capture_inventory,
             "export_pixel_history": observe_service.export_pixel_history,
             "export_shader_debug_trace": observe_service.export_shader_debug_trace,
+            "list_skills": observe_service.list_skills,
+            "get_skill": observe_service.get_skill,
         }
 
     def describe_instance(self):

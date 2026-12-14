@@ -53,7 +53,7 @@ deterministic arrays, `cvars` limited to reproduction-relevant values.
 
 | Requirement | Status |
 | --- | --- |
-| Map selected actor/component to likely draw or pass markers | implemented as names in `selection.*`; matching is name-based via `search_draw_events_by_ue_hint` |
+| Map selected actor/component to likely draw or pass markers | implemented as names in `selection.*`; matching is name-based via `find_events(name=...)` |
 | Map material / material instance names into queryable form | implemented (name strings) |
 | Normalize RDG pass names / debug labels into stable output | label normalization implemented |
 | Harvest RDG pass names automatically from UE debug tooling | not implemented — labels must be supplied explicitly |

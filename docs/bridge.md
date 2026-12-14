@@ -119,7 +119,7 @@ To inspect or script the raw surface:
 ```powershell
 uv run python scripts/bridge_req.py list_live_windows
 $env:RENDERDOC_MCP_WINDOW_ID = "105880-420776f9"
-uv run python scripts/bridge_req.py list_passes --params '{"limit":3}'
+uv run python scripts/bridge_req.py list_marker_tree --params '{"limit":3}'
 uv run python scripts/bridge_req.py get_capture_status --params-file fixtures\requests\cap_status.json
 ```
 
