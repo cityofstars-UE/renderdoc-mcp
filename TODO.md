@@ -482,6 +482,6 @@ after：
 - `topo` 走 `pipe.GetPrimitiveTopology()`（`GetIAState().topology` 在 D3D12 为空）；VRS combiner 按数字返回，中性值含 `"0"`；
 - `rd.ResourceId(int)` 本机构造失败，数字 rid 的入参归一化改为回退到 `ctx.GetResources()` 按数字查对象（`read_buffer(rid=199905)` 已验证可用）。
 
-顺带发现但**未改**：`inspect_pipeline_state` 在 D3D12 上恒返回 `ia: {}`（同一个 `GetIAState()` 问题），属该工具既有缺陷。
+同一轮也修掉了 `inspect_pipeline_state` 在 D3D12 上恒返回 `ia: {}` 的老问题（同一个 `GetIAState()` 原因，改走 `GetPrimitiveTopology()`）；实测 eid 3120 现在给出 `{"topo": "TriangleList"}`，`inspect_pass` 的 `ia` 行同值。
 
-已知遗留：`.claude/skills/renderdoc-analysis/scripts/` 里 `pass_analysis.py` 的 `pipe`/`shader` 兜底已失效（包不再内嵌这两块），依赖它们的证据字段会是空的；需要时改成显式调 `inspect_pipeline_state` / `inspect_shader`。
+**暂不处理（2026-12-14 决定）**：`.claude/skills/renderdoc-analysis/` 这套旧分析脚本仍按旧包形状读 `rep_draw["shader"]` / `["pipe"]`，读到的恒为 `{}`，因此 `bindings` 全 0、`cbufs` 为空、`scan_pass_visuals` 的 `translucent_signage_local` 分支永不命中、`build_pass_evidence_bundle` 会落一个空 `shader.json`，且 `SKILL.md:59` / `references/workflows.md:21` 还写着“rep_draw 已含 pipe 和 shader”。不抛异常、不影响 MCP 与 bridge 契约，**先不管**；要修时按“删兜底 + 需要时显式调 `inspect_shader` / `inspect_pipeline_state`”处理。
