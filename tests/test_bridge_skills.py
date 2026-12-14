@@ -145,10 +145,20 @@ class LoadTests(unittest.TestCase):
 
 
 class ShippedSkillTests(unittest.TestCase):
-    """The skill that ships with the extension must stay loadable."""
+    """The skills that ship with the extension must stay loadable and distinct."""
 
     def setUp(self):
         self.service = _Service(SHIPPED)
+
+    def test_shipped_skills_cover_both_halves_of_an_investigation(self):
+        keys = {item["key"] for item in self.service.list_skills({})["data"]["skills"]}
+        self.assertEqual(keys, {"/Skills/find-events", "/Skills/inspect-event"})
+
+    def test_inspect_event_skill_points_at_its_entry_tool(self):
+        data = self.service.get_skill({"key": "/Skills/inspect-event"})["data"]
+        self.assertEqual(data["name"], "renderdoc-inspect-event")
+        self.assertIn("get_draw_packet", data["instructions"])
+        self.assertIn("/Skills/find-events", data["instructions"], "it must send the caller back for an eid")
 
     def test_find_events_skill_is_discoverable(self):
         skills = {item["key"]: item for item in self.service.list_skills({})["data"]["skills"]}

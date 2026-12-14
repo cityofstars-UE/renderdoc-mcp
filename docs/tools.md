@@ -304,12 +304,12 @@ Implemented in [domains/packets.py:6](../bridge_extension/renderdoc_mcp_bridge/d
 #### get_draw_packet
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1348](../src/renderdoc_mcp/server/runtime.py#L1348) -> [_get_draw_packet](../src/renderdoc_mcp/server/runtime.py#L505)
-- **Bridge**: [request_handler.py:32](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L32) -> [domains/packets.py:185](../bridge_extension/renderdoc_mcp_bridge/domains/packets.py#L185)
+- **Server**: [runtime.py:1350](../src/renderdoc_mcp/server/runtime.py#L1350) -> [_get_draw_packet](../src/renderdoc_mcp/server/runtime.py#L505)
+- **Bridge**: [request_handler.py:32](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L32) -> [domains/packets.py:201](../bridge_extension/renderdoc_mcp_bridge/domains/packets.py#L201)
 - **Mixin**: `PacketServiceMixin`
-- **Params**: `eid: int`, `include_hints: bool = False`, `sidecar: str | None = None`, `window_id: str | None = None`
-- **Returns**: `name`, `type`, `context`, `counts`, `shader`, `io`, `state`.
-- **Notes**: `io.in_tex` is deduplicated across stages and `out_next` is a capped early-consumer sample. Fixed-function state is D3D11-only and flagged by `state.limited_to_source_api`.
+- **Params**: `eid: int`, `detail: str = 'summary'`, `include_hints: bool = False`, `sidecar: str | None = None`, `window_id: str | None = None`
+- **Returns**: `eid`, `name`, `type`, `pipeline`, `pass`, `counts`, `stages[]`, `bind`; with `detail="full"` also `context`, `pipe`, `shader`, `io`, `state`.
+- **Notes**: `stages` mirrors the editor flowchart in flow order - `ia`/`vs`/`rs`/`ps`/`om`/`cs` always, `hs`/`ds`/`gs` only when a shader is bound there - each with `active`, so a bypassed core stage is visible rather than missing. The default row is about a kilobyte; `detail="full"` is ~30 KB because it embeds a whole `inspect_shader` block, and there `io.in_tex` is deduplicated across stages while `out_next` is a capped early-consumer sample. Fixed-function state is D3D11-only and flagged by `state.limited_to_source_api`.
 
 #### get_frame_packet
 
@@ -327,9 +327,9 @@ Implemented in [domains/packets.py:6](../bridge_extension/renderdoc_mcp_bridge/d
 - **Server**: [runtime.py:1327](../src/renderdoc_mcp/server/runtime.py#L1327) -> [_get_pass_packet](../src/renderdoc_mcp/server/runtime.py#L482)
 - **Bridge**: [request_handler.py:31](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L31) -> [domains/packets.py:135](../bridge_extension/renderdoc_mcp_bridge/domains/packets.py#L135)
 - **Mixin**: `PacketServiceMixin`
-- **Params**: `marker: str | None = None`, `eid: int | None = None`, `limit: int = 8`, `include_hints: bool = False`, `sidecar: str | None = None`, `window_id: str | None = None`
-- **Returns**: `pass`, `io.out_rt`/`io.out_ds`, `rep`, `rep_draw`.
-- **Notes**: `rep_draw` already carries a full draw packet for the representative event.
+- **Params**: `marker: str | None = None`, `eid: int | None = None`, `limit: int = 8`, `detail: str = 'summary'`, `include_hints: bool = False`, `sidecar: str | None = None`, `window_id: str | None = None`
+- **Returns**: `pass`, `io.out_rt`/`io.out_ds` (name plus next reader; `detail="full"` adds the producer/first-read chain), `rep[]` (direct children), `rep_draw` at the same `detail`.
+- **Notes**: `io` lists a resource once no matter how many draws in the subtree write it, so a five-target GBuffer pass stays five entries. `rep_draw` is the representative event at the requested `detail`, so the pass packet never needs a second draw call for that eid. `rep` lists direct children only: when the pass owns sub-markers, they appear as entries rather than being expanded into draws.
 
 ### PipelineStateServiceMixin
 

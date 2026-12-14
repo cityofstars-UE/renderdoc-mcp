@@ -1328,6 +1328,7 @@ def maybe_create_fastmcp() -> Any | None:
         marker: str | None = None,
         eid: int | None = None,
         limit: int = 8,
+        detail: str = "summary",
         include_hints: bool = False,
         sidecar: str | None = None,
         window_id: str | None = None,
@@ -1338,6 +1339,7 @@ def maybe_create_fastmcp() -> Any | None:
                 "marker": marker,
                 "eid": eid,
                 "limit": limit,
+                "detail": detail,
                 "include_hints": include_hints,
                 "sidecar": sidecar,
                 "window_id": window_id,
@@ -1347,13 +1349,20 @@ def maybe_create_fastmcp() -> Any | None:
     @app.tool(description=descriptions["get_draw_packet"])
     def get_draw_packet(
         eid: int,
+        detail: str = "summary",
         include_hints: bool = False,
         sidecar: str | None = None,
         window_id: str | None = None,
     ) -> Any:
         return live.require(
             "get_draw_packet",
-            {"eid": eid, "include_hints": include_hints, "sidecar": sidecar, "window_id": window_id},
+            {
+                "eid": eid,
+                "detail": detail,
+                "include_hints": include_hints,
+                "sidecar": sidecar,
+                "window_id": window_id,
+            },
         )
 
     return app

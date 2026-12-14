@@ -139,6 +139,11 @@ class PacketServiceMixin:
         marker = params.get("marker") or params.get("pass")
         eid = params.get("eid")
         limit = int(params.get("limit", 8) or 8)
+        # `rep_draw` is the same event seen at the caller's chosen depth, so a
+        # pass packet stays small unless the caller asks for the full one.
+        detail = str(params.get("detail") or "summary").strip().lower()
+        if detail not in ("summary", "full"):
+            return self._error("bad_detail", "detail must be summary or full")
 
         pass_entry = None
         if marker:
@@ -162,11 +167,11 @@ class PacketServiceMixin:
             }
 
         reps = self._collect_children(pass_entry["eid"], limit)
-        pass_io = self._pass_outputs(pass_entry["eid"])
+        pass_io = self._pass_outputs(pass_entry["eid"], detail)
         rep_packet = None
         rep_eid = self._find_representative_eid(pass_entry["eid"])
         if rep_eid is not None:
-            rep_packet_res = self.get_draw_packet({"eid": rep_eid})
+            rep_packet_res = self.get_draw_packet({"eid": rep_eid, "detail": detail})
             if rep_packet_res["ok"]:
                 rep_packet = rep_packet_res["data"]
         return {
@@ -182,31 +187,152 @@ class PacketServiceMixin:
             "meta": {"cap": "active", "truncated": len(reps) >= limit},
         }
 
+    # The stage row the editor draws, in flow order: what the event feeds in,
+    # which shader stages are live, and what comes out. ``ia``/``vs``/``rs``/
+    # ``ps``/``om``/``cs`` are always listed so "bypassed" is expressible,
+    # while the three rarely-used stages ``hs``/``ds``/``gs`` only appear when
+    # a shader is actually bound there - listing them as ``active: false`` on
+    # every UE frame is pure noise, and their absence still cannot be misread
+    # as "not inspected" because nothing else in the row is missing.
+    _STAGE_ORDER = ("ia", "vs", "hs", "ds", "gs", "rs", "ps", "om", "cs")
+    _CORE_STAGES = ("ia", "vs", "rs", "ps", "om", "cs")
+    _OPTIONAL_STAGES = ("hs", "ds", "gs")
+
     def get_draw_packet(self, params):
+        """Two depths of the same event, chosen by ``detail``.
+
+        ``summary`` (the default) is the pipeline diagram: stage row, output
+        targets and binding counts, under two kilobytes. ``full`` is the packet
+        that also carries ``context``, the per-slot ``io`` lists, fixed function
+        ``state`` and the whole ``inspect_shader`` block for one stage.
+        Defaulting to the diagram is deliberate: the full packet is ~30 KB and
+        most questions ("which stage runs, what does it write") are answered by
+        the row, so the expensive fields are opt-in rather than disclosed
+        first.
+        """
+
         if not self.ctx.IsCaptureLoaded():
             return self._no_capture()
 
         eid = params.get("eid")
         if eid is None:
-            return {
-                "ok": False,
-                "mode": "summary",
-                "data": None,
-                "err": {"code": "missing_event_id", "msg": "eid is required"},
-                "meta": {"cap": "active", "truncated": False},
-            }
+            return self._error("missing_event_id", "eid is required")
 
-        eid = int(eid)
-        action = self.ctx.GetAction(eid)
+        detail = str(params.get("detail") or "summary").strip().lower()
+        if detail not in ("summary", "full"):
+            return self._error("bad_detail", "detail must be summary or full")
+
+        action = self.ctx.GetAction(int(eid))
         if action is None:
-            return {
-                "ok": False,
-                "mode": "summary",
-                "data": None,
-                "err": {"code": "bad_event", "msg": "Event not found"},
-                "meta": {"cap": "active", "truncated": False},
-            }
+            return self._error("bad_event", "Event not found")
 
+        if detail == "full":
+            return self._full_draw_packet(int(eid), action)
+        return self._draw_overview(int(eid), action)
+
+    def _error(self, code, msg):
+        return {
+            "ok": False,
+            "mode": "summary",
+            "data": None,
+            "err": {"code": code, "msg": msg},
+            "meta": {"cap": "active", "truncated": False},
+        }
+
+    def _draw_overview(self, eid, action):
+        """The pipeline diagram for one event: stages, outputs, binding counts."""
+
+        kind = self._action_type(action)
+        graphics = kind == "draw"
+        state = self.inspect_pipeline_state({"eid": eid})
+        pipe = (state.get("data") or {}) if state.get("ok") else {}
+        shaders = pipe.get("sh") or {}
+        topology = (pipe.get("ia") or {}).get("topo")
+        res = pipe.get("res") or {}
+        rt_names, ds_name = self._output_names(action) if graphics else ([], None)
+
+        stages = []
+        for stage in self._STAGE_ORDER:
+            if stage in self._OPTIONAL_STAGES and stage not in shaders:
+                continue
+            entry = {"stage": stage, "active": False}
+            if stage == "ia":
+                entry["active"] = graphics
+                if topology:
+                    entry["topo"] = topology
+            elif stage in ("rs", "om"):
+                entry["active"] = graphics
+                if stage == "om":
+                    if rt_names:
+                        entry["rt"] = rt_names
+                    if ds_name:
+                        entry["ds"] = ds_name
+            elif stage in shaders:
+                info = shaders.get(stage) or {}
+                entry["active"] = True
+                entry["shader"] = {
+                    "sid": info.get("sid"),
+                    "source": info.get("source_name") or info.get("name"),
+                    "entry": info.get("entry"),
+                }
+            stages.append(entry)
+
+        context = self._pass_context_for_eid(eid)
+        packet = {
+            "eid": eid,
+            "name": action.customName or action.GetName(self.ctx.GetStructuredFile()),
+            "type": kind,
+            "pipeline": "graphics" if graphics else ("compute" if kind == "dispatch" else kind),
+            "pass": (context.get("parent_pass") or {}).get("pass"),
+            "counts": {
+                "idx": int(getattr(action, "numIndices", 0) or 0),
+                "inst": int(getattr(action, "numInstances", 0) or 0),
+            },
+            "stages": stages,
+            "bind": {key: int(res.get(key, 0) or 0) for key in ("srv", "uav", "cbv", "smp")},
+        }
+
+        return {
+            "ok": True,
+            "mode": "summary",
+            "data": packet,
+            "err": None,
+            "meta": {
+                "cap": "active",
+                "truncated": False,
+                "hint": 'Stage row only. detail="full" adds context, io, state and one stage\'s shader block.',
+            },
+        }
+
+    def _output_names(self, action):
+        """Render targets and depth target this event writes, by name only."""
+
+        def name_of(rid):
+            text = str(rid) if rid is not None else ""
+            if not text or "Null" in text or text == "ResourceId::0":
+                return None
+            try:
+                return self.ctx.GetResourceName(rid)
+            except Exception as exc:
+                self._warn_swallow("packet.output_name", exc)
+                return None
+
+        names = []
+        try:
+            for rid in action.outputs:
+                label = name_of(rid)
+                if label:
+                    names.append(label)
+        except Exception as exc:
+            self._warn_swallow("packet.outputs", exc)
+        try:
+            depth = name_of(getattr(action, "depthOut", None))
+        except Exception as exc:
+            self._warn_swallow("packet.depth_out", exc)
+            depth = None
+        return names, depth
+
+    def _full_draw_packet(self, eid, action):
         pipe = self.inspect_pipeline_state({"eid": eid})
         kind = self._action_type(action)
         if kind == "dispatch":
@@ -385,49 +511,66 @@ class PacketServiceMixin:
         ]
         return any(token in marker_l for token in editor_tokens)
 
-    def _pass_outputs(self, eid):
+    def _pass_outputs(self, eid, detail="summary"):
+        """What the pass writes: the subtree's outputs, de-duplicated by rid.
+
+        A marker node owns no ``outputs`` of its own - only the draws and clears
+        inside it do - so reading the node alone reports "writes nothing" for
+        every real pass. Walking the subtree instead folds the many draws that
+        share one render target into a single entry, which is the level this
+        packet is for; a per-slot list stays available through ``detail="full"``
+        on one event, where the slot really is that event's MRT index.
+        """
+
         action = self.ctx.GetAction(eid)
-        packet = {
-            "out_rt": [],
-            "out_ds": None,
-        }
+        packet = {"out_rt": [], "out_ds": None}
         if action is None:
             return packet
+
         terminal_eid = self._max_descendant_eid(action)
+        written, seen = [], set()
 
-        for idx, rid in enumerate(action.outputs):
-            rid_str = str(rid)
-            if not rid_str or "Null" in rid_str or rid_str == "ResourceId::0":
-                continue
-            packet["out_rt"].append(
-                {
-                    "rid": rid_str,
-                    "name": self.ctx.GetResourceName(rid),
-                    "slot": idx,
-                    "meta": self._resource_meta(rid),
-                    "producer": self._producer_info(rid, terminal_eid),
-                    "last_write": self._last_write_info(rid),
-                    "first_read": self._first_read_info(rid, terminal_eid),
-                    "first_ps_read": self._first_stage_read_info(rid, terminal_eid, "PS_"),
-                    "next": self._first_consumers(rid, terminal_eid, 3),
-                }
-            )
+        def depth_of(node):
+            rid = getattr(node, "depthOut", None)
+            text = str(rid) if rid is not None else ""
+            if text and "Null" not in text and text != "ResourceId::0":
+                return rid, text
+            return None
 
-        rid = action.depthOut
-        rid_str = str(rid)
-        if rid_str and "Null" not in rid_str and rid_str != "ResourceId::0":
-            packet["out_ds"] = {
-                "rid": rid_str,
-                "name": self.ctx.GetResourceName(rid),
-                "meta": self._resource_meta(rid),
-                "producer": self._producer_info(rid, terminal_eid),
-                "last_write": self._last_write_info(rid),
-                "first_read": self._first_read_info(rid, terminal_eid),
-                "first_ps_read": self._first_stage_read_info(rid, terminal_eid, "PS_"),
-                "next": self._first_consumers(rid, terminal_eid, 3),
-            }
+        def descend(node):
+            found = depth_of(node)
+            if found is not None and packet["out_ds"] is None:
+                packet["out_ds"] = self._output_entry(found[1], found[0], terminal_eid, detail)
+            for rid in getattr(node, "outputs", None) or []:
+                text = str(rid)
+                if not text or "Null" in text or text == "ResourceId::0" or text in seen:
+                    continue
+                seen.add(text)
+                written.append((text, rid))
+            for child in getattr(node, "children", None) or []:
+                descend(child)
 
+        descend(action)
+        packet["out_rt"] = [self._output_entry(rid_str, rid, terminal_eid, detail) for rid_str, rid in written]
         return packet
+
+    def _output_entry(self, rid_str, rid, terminal_eid, detail="summary"):
+        """One written resource. Summary names it and its next reader; the whole
+        producer/first-read chain is what ``detail="full"`` adds, because it is
+        three lookups per resource for a question most callers do not ask."""
+
+        entry = {
+            "rid": rid_str,
+            "name": self.ctx.GetResourceName(rid),
+            "meta": self._resource_meta(rid),
+        }
+        if detail == "full":
+            entry["producer"] = self._producer_info(rid, terminal_eid)
+            entry["last_write"] = self._last_write_info(rid)
+            entry["first_read"] = self._first_read_info(rid, terminal_eid)
+            entry["first_ps_read"] = self._first_stage_read_info(rid, terminal_eid, "PS_")
+        entry["next"] = self._first_consumers(rid, terminal_eid, 3 if detail == "full" else 1)
+        return entry
 
     def _find_representative_eid(self, eid):
         action = self.ctx.GetAction(eid)
