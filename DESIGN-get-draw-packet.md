@@ -2,8 +2,10 @@
 
 工具名：`inspect_pass`（bridge 方法与 MCP 工具同名；旧名 `get_draw_packet`，文件名仍沿用 `DESIGN-get-draw-packet.md`）。
 
-状态：草稿 v0.23 · 2026-12-14 · **改名 `inspect_pass`，只接受 draw/dispatch；单一形态，无 `detail`；`hs`/`ds`/`gs` 永不出现；`counts` 并入 `args`；stage 行内只有 `sid` + `bind`；`bind` 的空类不出现；`om` 带 `type/format/dims` + `blend` 三态；`rs` 带 `rast`/`viewport`/`scissor`；`rid`/`sid` 用数字；`cbv` 只给 `slot/rid/name`** · MVP 已在本机 `Nanite.rdc`（D3D12，UE 编辑器视口）实测
+状态：已实现 v1.0 · 2026-12-14 · **改名 `inspect_pass`，只接受 draw/dispatch；单一形态，无 `detail`；`hs`/`ds`/`gs` 永不出现；`counts` 并入 `args`；stage 行内只有 `sid` + `bind`；`bind` 的空类不出现；`om` 带 `type/format/dims` + `blend` 三态；`rs` 带 `rast`/`viewport`/`scissor`；`rid`/`sid` 用数字；`cbv` 只给 `slot/rid/name`** · MVP 已在本机 `Nanite.rdc`（D3D12，UE 编辑器视口）实测
 
+> v1.0：按本稿实现完成，真机复核后补了三处实现事实（§4.13 末）。实测：UE base pass draw 3.1 KB、半透明 draw 1.8 KB、dispatch 0.7 KB。
+>
 > v0.17 变更（撤回 v0.12）：`bind` 里**空的一类不再写成 `[]`**，直接不出现——`"srv": [], "uav": [], "smp": []` 这种占位全删，跟 stage 行“不出现=未启用”统一。
 >
 > v0.16 变更：工具改名 `inspect_pass`（对齐 `inspect_shader`/`inspect_texture_usage` 家族），并在入口先判 `eid` 的 `type`——不是 `draw`/`dispatch` 就 `not_draw_or_dispatch` 直接返回，不跑 replay、不给空壳（§4.0）。
@@ -157,7 +159,7 @@
 }
 ```
 
-一处与线上响应不同，写在这里以免当成规格：线上 `data` 还带 `name`（`ID3D12GraphicsCommandList::DrawIndexedInstanced()` 全名），你的样例里没有——它现在和 `args.call` 完全重复，建议删（§4.4）。信封层 `meta` 只有 `cap`/`truncated`，不再有 `hint`（§4.12）。体积：改名 + 去掉 `active`/未启用项 + `counts` 换成 `args` 后再叠加 §4.5 的 `bind`，**待实测**（旧形状含 `active` 是 827 B；`args` 净增约 90 B、`bind` 净增约 0.9 KB、`shader` 拍平省约 0.1 KB、`om` 的 RT 明细加约 0.6 KB、`rs` 加约 0.2 KB，预计总量 **约 2.6 KB**，见 §4.5 最后一条）。
+一处与线上响应不同，写在这里以免当成规格：线上 `data` 还带 `name`（`ID3D12GraphicsCommandList::DrawIndexedInstanced()` 全名），你的样例里没有——它现在和 `args.call` 完全重复，建议删（§4.4）。信封层 `meta` 只有 `cap`/`truncated`，不再有 `hint`（§4.12）。体积（实测）：UE base pass 的 draw（5 RT + 深度 + vs/ps 各 5 SRV + 6 cbv）**3.1 KB**；同一 capture 的半透明 draw **1.8 KB**；dispatch **0.7 KB**。整个 packet 仍在旧 `full`（15.8 KB）的 1/5，`res` 去重杠杆没有启用。
 
 | 字段                 | 内容                             | 说明                                                           |
 | ------------------ | ------------------------------ | ------------------------------------------------------------ |
@@ -440,3 +442,9 @@
 4. **`TextureFilter` 是结构体不是枚举**，`str()` 只给 SWIG 对象；`mipBias` 实测可非 0。
 
 未验的部分：D3D11 / GL / Vulkan capture 上的同一套读数（本机只有 D3D12；设计上已按“读不到就缺键”处理，但没有实测覆盖）。
+
+### 4.14 实现补记（v1.0 落地时发现的三件事）
+
+1. **`args` 不能读 `action.events[0]`**：一个 action 会跨多个 chunk（D3D12 先发状态再发 draw），取第一个拿到的是别的调用（本机拿到的是 `pQueryHeap` / `Type` / `Index`）。实现改为**从后往前找**第一个带调用参数的 chunk。另外只输出映射过名字的键，未知子项一律不进 `args`——否则 `pQueryHeap` 这类原始 chunk 字段会漏进契约。
+2. **`topo` 要走 `pipe.GetPrimitiveTopology()`**：`GetIAState().topology` 在 D3D12 上是空的（`inspect_pipeline_state` 现在也因此恒返回 `ia: {}`，属该工具既有缺陷，未在本轮改动）。VRS 的 `shadingRateCombiners` 在 D3D12 上按数字返回（`"0"` = Passthrough/Keep），中性判定必须同时认 `"0"`，否则每个事件都会被写成"开了 VRS"。
+3. **`rd.ResourceId(int)` 在本机构造不出来**：数字 rid 的入口归一化因此先试构造，失败则回退为**按数字在 `ctx.GetResources()` 里查到那个 ResourceId 对象**。这样 `read_buffer(rid=199905)` 与 `read_buffer(rid="ResourceId::199905")` 等价（已实测），不需要改写九个 resolver 的字符串比较。

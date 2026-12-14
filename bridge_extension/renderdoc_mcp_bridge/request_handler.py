@@ -1,7 +1,31 @@
 """Request routing for the qrenderdoc bridge extension."""
 
 from .observe import CaptureStatusService, ObserveService
+from .domains.base import BridgeService
 from .domains.camera import ReplayCameraService
+
+
+def _normalize_params(params, ctx):
+    """Resolve a numeric ``rid`` before dispatch.
+
+    ``inspect_pass`` reports ids as numbers (a ``ResourceId`` is a uint64
+    counter, so ``"ResourceId::72290"`` spends 12 characters saying nothing),
+    and the readers below compare ``str(rid)``. Converting at this one boundary
+    keeps a number from coming back as ``resource_not_found`` without teaching
+    nine separate resolvers a second spelling.
+    """
+
+    if not isinstance(params, dict) or "rid" not in params:
+        return params
+    rid = params.get("rid")
+    if not isinstance(rid, (int, str)):
+        return params
+    normalized = BridgeService._normalize_rid(rid, ctx)
+    if normalized is rid:
+        return params
+    updated = dict(params)
+    updated["rid"] = normalized
+    return updated
 
 
 class RequestHandler:
@@ -29,7 +53,7 @@ class RequestHandler:
             "list_marker_tree": observe_service.list_marker_tree,
             "get_frame_packet": observe_service.get_frame_packet,
             "get_pass_packet": observe_service.get_pass_packet,
-            "get_draw_packet": observe_service.get_draw_packet,
+            "inspect_pass": observe_service.inspect_pass,
             "debug_resource_ctx": observe_service.debug_resource_ctx,
             "debug_resource_info": observe_service.debug_resource_info,
             "debug_save_texture": observe_service.debug_save_texture,
@@ -85,7 +109,7 @@ class RequestHandler:
     def handle(self, request):
         request_id = request.get("id")
         method = request.get("method")
-        params = request.get("params", {})
+        params = _normalize_params(request.get("params", {}), self.ctx)
 
         if method not in self._handlers:
             return {

@@ -121,10 +121,9 @@ def _packet_pass_name(packet_kind: str | None, packet: dict[str, Any]) -> str | 
         pass_info = packet.get("pass")
         if isinstance(pass_info, dict):
             return pass_info.get("pass") or pass_info.get("name")
-    if packet_kind == "draw":
-        context = packet.get("context")
-        if isinstance(context, dict):
-            root_pass = context.get("root_pass") or {}
-            parent_pass = context.get("parent_pass") or {}
-            return root_pass.get("pass") or parent_pass.get("pass") or context.get("marker_path")
+    if packet_kind == "event":
+        # The row carries the parent marker's label directly; there is no path
+        # to fall back to, and no range inside it to strip.
+        marker = packet.get("pass")
+        return marker if isinstance(marker, str) else None
     return None

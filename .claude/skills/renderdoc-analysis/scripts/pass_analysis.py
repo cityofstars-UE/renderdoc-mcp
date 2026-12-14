@@ -93,8 +93,18 @@ def _fmt_and_dims(meta: dict | None) -> tuple[str | None, list[int] | None]:
 
 
 def _summarize_inputs(rep_draw: dict) -> list[dict]:
+    """Every SRV any stage of the representative event bound."""
+
     items = []
-    for entry in (rep_draw.get("io", {}) or {}).get("in_tex", []) or []:
+    seen = set()
+    entries = []
+    for row in rep_draw.get("pipeline_state") or []:
+        for entry in (row.get("bind") or {}).get("srv") or []:
+            if entry.get("rid") in seen:
+                continue
+            seen.add(entry.get("rid"))
+            entries.append(entry)
+    for entry in entries:
         name = str(entry.get("name", ""))
         kind = "buffer" if "buffer" in name.lower() else "texture"
         items.append(
@@ -299,10 +309,10 @@ def analyze_pass(
     rep_draw = packet.get("rep_draw") or {}
     io_info = packet.get("io", {}) or {}
 
-    if pipeline_state is None:
-        pipeline_state = rep_draw.get("pipe")
-    if shader is None:
-        shader = rep_draw.get("shader")
+    # The diagram no longer embeds a pipeline snapshot or a shader block; when
+    # the caller has neither, the evidence stays empty rather than being faked.
+    # (no fallback: the diagram carries neither a `pipe` snapshot nor a shader
+    # block, and inventing one would be worse than reporting no evidence)
 
     pass_name = str(pass_info.get("pass", "unknown"))
     pass_name_l = pass_name.lower()
@@ -382,7 +392,7 @@ def analyze_pass(
         next_checks.extend(
             [
                 "inspect_texture_usage on the depth output",
-                "get_draw_packet for a representative draw if vertex-stage context matters",
+                "inspect_pass for a representative draw if vertex-stage context matters",
             ]
         )
     elif draw_count > 0:

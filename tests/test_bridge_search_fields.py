@@ -1,10 +1,10 @@
 """`find_events` and the packet layer must agree on where an event sits.
 
-``get_draw_packet.context`` reports the enclosing marker and its path text;
-``find_events`` reports only the id of that parent. The id is the part that has
-to agree, because it is what a caller uses to jump; the path text is no longer
-returned per row at all, since ``list_marker_tree`` writes the hierarchy once
-instead of repeating it on every event.
+``inspect_pass.pass`` reports the enclosing marker's label while ``find_events``
+reports only the id of that parent. The id is the part that has to agree,
+because it is what a caller uses to jump; the path text is not returned per row
+at all, since ``list_marker_tree`` writes the hierarchy once instead of
+repeating it on every event.
 
 A row is exactly ``eid``, ``name``, ``type``, ``parent_eid``. Everything else
 (depth, sequence numbers, flags, the parent's name) is either derivable or a
@@ -129,10 +129,17 @@ class FieldParityTests(unittest.TestCase):
         self.assertEqual(self.items[4]["parent_eid"], 3)
         self.assertEqual(self.items[9]["parent_eid"], 8, "Pass B is its own parent")
 
-    def test_parent_eid_matches_the_packet_layer(self):
+    def test_parent_eid_names_the_row_the_pass_label_copies(self):
+        """`inspect_pass.pass` is the label of the node `parent_eid` points at.
+
+        Same node, same labelling rule - so a caller can go from one tool to the
+        other by id, and a renamed marker cannot make the two disagree.
+        """
+
         for eid, item in self.items.items():
-            context = self.service._pass_context_for_eid(eid)
-            self.assertEqual(item["parent_eid"], (context["parent_pass"] or {}).get("eid"), f"eid {eid}")
+            parent_eid = item["parent_eid"]
+            expected = self.items[parent_eid]["name"] if parent_eid is not None else None
+            self.assertEqual(self.service._parent_marker_label(eid), expected, f"eid {eid}")
 
     def test_a_row_is_exactly_four_fields(self):
         for item in self.items.values():

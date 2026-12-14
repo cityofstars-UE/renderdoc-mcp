@@ -20,7 +20,7 @@
 1. Start with `get_pass_packet`.
 2. Use `data.rep_draw` first; it already carries pipeline and shader summary.
 3. Cluster the pass before naming it.
-4. If the dominant cluster is still unclear, inspect 1-2 more representative events with `get_draw_packet`.
+4. If the dominant cluster is still unclear, inspect 1-2 more representative events with `inspect_pass`.
 5. Call `inspect_pipeline_state` or `inspect_shader` only for non-representative events that matter.
 6. Default to one `inspect_texture_usage` on RT slot 0.
 7. Add a second RT only when the pass is multi-RT and RT semantics matter. Stop at 2 RTs.
@@ -32,12 +32,12 @@
 
 1. Start with `inspect_texture_usage`.
 2. Add `get_pass_packet` only for the producer or first key consumer.
-3. Add `get_draw_packet` only when one event matters more than the pass packet.
+3. Add `inspect_pass` only when one event matters more than the pass packet.
 4. Write the answer with `report-format.md`.
 
 ## Material Or Shader Usage
 
-1. Start with `get_draw_packet`.
+1. Start with `inspect_pass`.
 2. Use packet shader data first.
 3. Call `inspect_shader` only when packet shader data is insufficient.
 4. Limit `inspect_texture_usage` to the few bindings that matter.
@@ -48,7 +48,7 @@
 
 This is the strict high-quality shader-restoration workflow. Do not treat it as a lightweight inventory report.
 
-1. Start with `get_draw_packet`.
+1. Start with `inspect_pass`.
 2. Use draw-packet `context` first for marker path, parent pass, root pass, ordering, and neighbors. Add `get_pass_packet` only when broader pass role or sibling evidence beyond packet context matters.
 3. If the event is a draw, `inspect_mesh` is the default because vertex attributes plus `vb/ib` bindings are part of the reverse-engineering evidence. If the event is a dispatch, mark geometry as not applicable.
 4. For draws, inspect both `vs` and `ps` unless one stage is clearly irrelevant. For dispatches, inspect `cs`.
@@ -77,7 +77,7 @@ This is the strict high-quality shader-restoration workflow. Do not treat it as 
 Use this workflow only to test a specific shader/output hypothesis.
 
 1. Select the live qrenderdoc window with `list_live_windows` when needed.
-2. Identify the target action and stage with `get_draw_packet` and `inspect_shader`.
+2. Identify the target action and stage with `inspect_pass` and `inspect_shader`.
 3. Record the current shader RID, entry point, compile profile, relevant output RT/UAV, and the exact HLSL artifact being edited.
 4. Save the baseline output with `save_event_output_texture`.
 5. Call `get_target_shader_encodings`; for Ruri output, require `HLSL`.

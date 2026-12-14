@@ -640,6 +640,84 @@ class ShaderServiceMixin(ShaderSupportMixin):
         record["type"] = type_summary
         return {key: val for key, val in record.items() if val is not None}
 
+    def _sampler_summary(self, item):
+        """Addressing and filtering of one bound sampler.
+
+        `UsedDescriptor.sampler` is the half to read - `.descriptor` carries the
+        texture - and `filter` is a `TextureFilter` struct (minify / magnify /
+        mip) rather than an enum, so `str()` yields a SWIG object and the three
+        modes have to be read one field at a time. This lives beside the code
+        because that is where a sampler is paired with the texture it modulates:
+        sampler slots and resource slots are two separate numberings, so the
+        pairing cannot be read off a pipeline-state table.
+        """
+
+        try:
+            sampler = item.sampler
+        except Exception:
+            return {}
+        if sampler is None:
+            return {}
+
+        summary = {}
+        try:
+            addressing = [
+                self._enum_tail(getattr(sampler, "addressU", None)),
+                self._enum_tail(getattr(sampler, "addressV", None)),
+                self._enum_tail(getattr(sampler, "addressW", None)),
+            ]
+            if addressing[0] not in (None, "None", ""):
+                summary["addr"] = addressing[0] if len(set(addressing)) == 1 else addressing
+        except Exception as exc:
+            self._warn_swallow("shader.sampler.addressing", exc)
+
+        try:
+            modes = [
+                self._enum_tail(getattr(sampler.filter, "minify", None)),
+                self._enum_tail(getattr(sampler.filter, "magnify", None)),
+                self._enum_tail(getattr(sampler.filter, "mip", None)),
+            ]
+            if modes[0] not in (None, "None", ""):
+                summary["filter"] = modes[0] if len(set(modes)) == 1 else modes
+        except Exception as exc:
+            self._warn_swallow("shader.sampler.filter", exc)
+
+        try:
+            bias = float(getattr(sampler, "mipBias", 0) or 0)
+            if bias:
+                summary["bias"] = round(bias, 6)
+        except Exception as exc:
+            self._warn_swallow("shader.sampler.bias", exc)
+
+        try:
+            min_lod = float(getattr(sampler, "minLOD", 0) or 0)
+            max_lod = float(getattr(sampler, "maxLOD", 0) or 0)
+            # A clamp left at its default reads back as 0 / a huge bound, so
+            # only a real clamp is worth writing.
+            if min_lod or max_lod < 1e30:
+                summary["lod"] = [min_lod, max_lod if max_lod < 1e30 else None]
+        except Exception as exc:
+            self._warn_swallow("shader.sampler.lod", exc)
+
+        try:
+            # A sampler that does no comparison still reports `Never` (the
+            # zero value) or `AlwaysTrue`; only a real compare function is a
+            # signal, and it is what makes a sampler a shadow/PCF sampler.
+            compare = self._enum_tail(getattr(sampler, "compareFunction", None))
+            if compare not in (None, "None", "", "Never", "AlwaysTrue"):
+                summary["compare"] = compare
+        except Exception as exc:
+            self._warn_swallow("shader.sampler.compare", exc)
+
+        try:
+            anisotropy = float(getattr(sampler, "maxAnisotropy", 1) or 1)
+            if anisotropy > 1:
+                summary["aniso"] = round(anisotropy, 6)
+        except Exception as exc:
+            self._warn_swallow("shader.sampler.anisotropy", exc)
+
+        return summary
+
     def _collect_shader_bindings(self, pipe, stage_enum, refl):
         bindings = {
             "srv": [],
@@ -714,13 +792,13 @@ class ShaderServiceMixin(ShaderSupportMixin):
             for smp in pipe.GetSamplers(stage_enum, False):
                 location = binding_location(smp, getattr(refl, "samplers", []))
                 slot = location["slot"] if location["slot"] is not None else -1
-                bindings["smp"].append(
-                    {
-                        "slot": slot,
-                        "name": smp_names.get(slot, ""),
-                        "location": location,
-                    }
-                )
+                info = {
+                    "slot": slot,
+                    "name": smp_names.get(slot, ""),
+                    "location": location,
+                }
+                info.update(self._sampler_summary(smp))
+                bindings["smp"].append(info)
         except Exception as exc:
             self._warn_swallow("shader.collect_bindings.smp", exc)
 

@@ -473,3 +473,15 @@ after：
 
 - 直接调 exe + `--params` 时，`--params` 必须整体加引号，未加引号的 `{"limit":5}` 会被 argparse 当成额外位置参数（本次踩过）。
 - `run-local-json` 带显式 `window_id` 但 bridge 未就绪时会静默降级到 offline adapter，容易误判成"连上了"。建议后续在结果 `meta` 里加 `transport: "live" | "offline"`。
+
+## inspect_pass 落地（2026-12-14，已完成）
+
+`get_draw_packet` 按 `DESIGN-get-draw-packet.md` v1.0 重写为 `inspect_pass`：单一形态、只收 draw/dispatch、`opt` 全按设计裁掉。真机上补掉的三处实现事实写在设计稿 §4.14：
+
+- `args` 要从**最后一个带调用参数的 chunk** 读（`events[0]` 在 D3D12 上是无关调用），且只输出映射过名字的键；
+- `topo` 走 `pipe.GetPrimitiveTopology()`（`GetIAState().topology` 在 D3D12 为空）；VRS combiner 按数字返回，中性值含 `"0"`；
+- `rd.ResourceId(int)` 本机构造失败，数字 rid 的入参归一化改为回退到 `ctx.GetResources()` 按数字查对象（`read_buffer(rid=199905)` 已验证可用）。
+
+顺带发现但**未改**：`inspect_pipeline_state` 在 D3D12 上恒返回 `ia: {}`（同一个 `GetIAState()` 问题），属该工具既有缺陷。
+
+已知遗留：`.claude/skills/renderdoc-analysis/scripts/` 里 `pass_analysis.py` 的 `pipe`/`shader` 兜底已失效（包不再内嵌这两块），依赖它们的证据字段会是空的；需要时改成显式调 `inspect_pipeline_state` / `inspect_shader`。

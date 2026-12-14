@@ -211,12 +211,12 @@ LIVE_BRIDGE_TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         "get_pass_packet",
         True,
-        "Return a pass's written resources, its direct children, and one representative event's pipeline diagram. detail=full adds each resource's producer/first-read chain and makes the representative a full draw packet.",
+        "Return a pass's written resources, its direct children, and one representative event's pipeline diagram.",
     ),
     ToolSpec(
-        "get_draw_packet",
+        "inspect_pass",
         True,
-        "Return one event's pipeline diagram: which stages run, their shaders, the render targets it writes, and binding counts; hull/domain/geometry appear only when bound. detail=full adds context, per-slot io lists, fixed-function state and one stage's whole shader block.",
+        "Return one draw or dispatch event's pipeline diagram: the stages it runs, each stage's shader and bindings, the rasterizer and viewports, the targets it writes, blend state, and the arguments the call was made with. Other event types are refused rather than answered with empty rows.",
     ),
     ToolSpec(
         "debug_save_overlay",

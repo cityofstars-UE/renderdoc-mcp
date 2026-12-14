@@ -11,15 +11,6 @@ class PacketServiceMixin:
     def _is_marker_action(action):
         return action is not None and len(action.children) > 0
 
-    def _compact_action_ref(self, action):
-        if action is None:
-            return None
-        return {
-            "eid": action.eventId,
-            "name": self._action_name(action),
-            "type": self._action_type(action),
-        }
-
     def _find_action_path(self, actions, eid, path=None):
         path = path or []
         for action in actions:
@@ -32,6 +23,22 @@ class PacketServiceMixin:
                     return found
         return None
 
+    def _parent_marker_label(self, eid):
+        """The label of the marker that owns this event, nearest one only.
+
+        This is the same node `find_events` reports as `parent_eid`, labelled by
+        the same rule as its `name` rows (`customName` first, then `GetName()`).
+        No path, no range: the tree is `list_marker_tree`'s job, and the range is
+        one `find_events(eid_min, eid_max)` away once you have that eid. Copies
+        are verbatim - `(1 instances)` in a UE pass name is part of the name the
+        engine set, not a count this tool measured.
+        """
+
+        path = self._find_action_path(self.ctx.CurRootActions(), int(eid))
+        if not path or len(path) < 2:
+            return None
+        return self._action_name(path[-2])
+
     def _flatten_non_marker_actions(self, actions):
         items = []
         for action in actions:
@@ -40,74 +47,6 @@ class PacketServiceMixin:
             else:
                 items.append(action)
         return items
-
-    def _pass_context_for_eid(self, eid):
-        path = self._find_action_path(self.ctx.CurRootActions(), int(eid))
-        if not path:
-            return {
-                "marker_path": "",
-                "markers": [],
-                "parent_pass": None,
-                "root_pass": None,
-                "position": {
-                    "index": None,
-                    "count": 0,
-                    "draw_dispatch_index": None,
-                    "draw_dispatch_count": 0,
-                },
-                "neighbors": {"prev": None, "next": None},
-            }
-
-        markers = [item for item in path[:-1] if self._is_marker_action(item)]
-        marker_items = [{"eid": item.eventId, "name": self._action_name(item)} for item in markers]
-        parent_marker = markers[-1] if markers else None
-        root_marker = markers[0] if markers else None
-        owner_actions = parent_marker.children if parent_marker is not None else self.ctx.CurRootActions()
-        ordered = self._flatten_non_marker_actions(owner_actions)
-        draw_dispatch = [item for item in ordered if self._action_type(item) in ("draw", "dispatch")]
-
-        index = None
-        prev_item = None
-        next_item = None
-        for idx, item in enumerate(ordered):
-            if int(item.eventId) == int(eid):
-                index = idx + 1
-                if idx > 0:
-                    prev_item = ordered[idx - 1]
-                if idx + 1 < len(ordered):
-                    next_item = ordered[idx + 1]
-                break
-
-        dd_index = None
-        for idx, item in enumerate(draw_dispatch):
-            if int(item.eventId) == int(eid):
-                dd_index = idx + 1
-                break
-
-        return {
-            "marker_path": " / ".join(item["name"] for item in marker_items if item.get("name")),
-            "markers": marker_items,
-            "parent_pass": (
-                self._summarize_marker(self._action_name(parent_marker), parent_marker.eventId, parent_marker.children)
-                if parent_marker is not None
-                else None
-            ),
-            "root_pass": (
-                self._summarize_marker(self._action_name(root_marker), root_marker.eventId, root_marker.children)
-                if root_marker is not None
-                else None
-            ),
-            "position": {
-                "index": index,
-                "count": len(ordered),
-                "draw_dispatch_index": dd_index,
-                "draw_dispatch_count": len(draw_dispatch),
-            },
-            "neighbors": {
-                "prev": self._compact_action_ref(prev_item),
-                "next": self._compact_action_ref(next_item),
-            },
-        }
 
     def get_frame_packet(self, params):
         if not self.ctx.IsCaptureLoaded():
@@ -139,11 +78,6 @@ class PacketServiceMixin:
         marker = params.get("marker") or params.get("pass")
         eid = params.get("eid")
         limit = int(params.get("limit", 8) or 8)
-        # `rep_draw` is the same event seen at the caller's chosen depth, so a
-        # pass packet stays small unless the caller asks for the full one.
-        detail = str(params.get("detail") or "summary").strip().lower()
-        if detail not in ("summary", "full"):
-            return self._error("bad_detail", "detail must be summary or full")
 
         pass_entry = None
         if marker:
@@ -167,19 +101,19 @@ class PacketServiceMixin:
             }
 
         reps = self._collect_children(pass_entry["eid"], limit)
-        pass_io = self._pass_outputs(pass_entry["eid"], detail)
         rep_packet = None
         rep_eid = self._find_representative_eid(pass_entry["eid"])
         if rep_eid is not None:
-            rep_packet_res = self.get_draw_packet({"eid": rep_eid, "detail": detail})
-            if rep_packet_res["ok"]:
-                rep_packet = rep_packet_res["data"]
+            rep_res = self.inspect_pass({"eid": rep_eid})
+            if rep_res["ok"]:
+                rep_packet = rep_res["data"]
+
         return {
             "ok": True,
             "mode": "summary",
             "data": {
                 "pass": pass_entry,
-                "io": pass_io,
+                "io": self._pass_outputs(pass_entry["eid"]),
                 "rep": reps,
                 "rep_draw": rep_packet,
             },
@@ -187,28 +121,19 @@ class PacketServiceMixin:
             "meta": {"cap": "active", "truncated": len(reps) >= limit},
         }
 
-    # The stage row the editor draws, in flow order: what the event feeds in,
-    # which shader stages are live, and what comes out. ``ia``/``vs``/``rs``/
-    # ``ps``/``om``/``cs`` are always listed so "bypassed" is expressible,
-    # while the three rarely-used stages ``hs``/``ds``/``gs`` only appear when
-    # a shader is actually bound there - listing them as ``active: false`` on
-    # every UE frame is pure noise, and their absence still cannot be misread
-    # as "not inspected" because nothing else in the row is missing.
-    _STAGE_ORDER = ("ia", "vs", "hs", "ds", "gs", "rs", "ps", "om", "cs")
-    _CORE_STAGES = ("ia", "vs", "rs", "ps", "om", "cs")
-    _OPTIONAL_STAGES = ("hs", "ds", "gs")
+    # The rows the editor's pipeline flowchart draws, in flow order: `ia`,
+    # `vs`, `rs`, `ps`, `om` for a draw and `cs` alone for a dispatch. `hs`/
+    # `ds`/`gs` are not part of the key set at all - UE's main path never
+    # enters them, so a capture that does will simply show one row fewer.
 
-    def get_draw_packet(self, params):
-        """Two depths of the same event, chosen by ``detail``.
+    def inspect_pass(self, params):
+        """One event's pipeline diagram: stages, their bindings, what it writes.
 
-        ``summary`` (the default) is the pipeline diagram: stage row, output
-        targets and binding counts, under two kilobytes. ``full`` is the packet
-        that also carries ``context``, the per-slot ``io`` lists, fixed function
-        ``state`` and the whole ``inspect_shader`` block for one stage.
-        Defaulting to the diagram is deliberate: the full packet is ~30 KB and
-        most questions ("which stage runs, what does it write") are answered by
-        the row, so the expensive fields are opt-in rather than disclosed
-        first.
+        Only `draw` and `dispatch` are accepted. The fields below - the stage
+        rows, `bind`, `rast`, `om.blend` - mean nothing for a marker or a copy,
+        and running them anyway returns `{"pipeline_state": [], "bind": {}}`,
+        which reads exactly like "this event bound nothing". Refusing is
+        cheaper than a shell that cannot be told apart from an answer.
         """
 
         if not self.ctx.IsCaptureLoaded():
@@ -218,17 +143,17 @@ class PacketServiceMixin:
         if eid is None:
             return self._error("missing_event_id", "eid is required")
 
-        detail = str(params.get("detail") or "summary").strip().lower()
-        if detail not in ("summary", "full"):
-            return self._error("bad_detail", "detail must be summary or full")
-
         action = self.ctx.GetAction(int(eid))
         if action is None:
             return self._error("bad_event", "Event not found")
 
-        if detail == "full":
-            return self._full_draw_packet(int(eid), action)
-        return self._draw_overview(int(eid), action)
+        kind = self._action_type(action)
+        if kind not in ("draw", "dispatch"):
+            return self._error(
+                "not_draw_or_dispatch",
+                "eid {} is a {}; inspect_pass takes draw or dispatch".format(int(eid), kind),
+            )
+        return self._pass_diagram(int(eid), action, kind)
 
     def _error(self, code, msg):
         return {
@@ -239,129 +164,214 @@ class PacketServiceMixin:
             "meta": {"cap": "active", "truncated": False},
         }
 
-    def _draw_overview(self, eid, action):
-        """The pipeline diagram for one event: stages, outputs, binding counts."""
+    def _pass_diagram(self, eid, action, kind):
+        """Assemble the stage rows from one pipeline snapshot."""
 
-        kind = self._action_type(action)
+        pipe = self._pass_pipeline(eid, kind, action)
+        stages = pipe.get("stages") or {}
         graphics = kind == "draw"
-        state = self.inspect_pipeline_state({"eid": eid})
-        pipe = (state.get("data") or {}) if state.get("ok") else {}
-        shaders = pipe.get("sh") or {}
-        topology = (pipe.get("ia") or {}).get("topo")
-        res = pipe.get("res") or {}
-        rt_names, ds_name = self._output_names(action) if graphics else ([], None)
 
-        stages = []
-        for stage in self._STAGE_ORDER:
-            if stage in self._OPTIONAL_STAGES and stage not in shaders:
-                continue
-            entry = {"stage": stage, "active": False}
-            if stage == "ia":
-                entry["active"] = graphics
-                if topology:
-                    entry["topo"] = topology
-            elif stage in ("rs", "om"):
-                entry["active"] = graphics
-                if stage == "om":
-                    if rt_names:
-                        entry["rt"] = rt_names
-                    if ds_name:
-                        entry["ds"] = ds_name
-            elif stage in shaders:
-                info = shaders.get(stage) or {}
-                entry["active"] = True
-                entry["shader"] = {
-                    "sid": info.get("sid"),
-                    "source": info.get("source_name") or info.get("name"),
-                    "entry": info.get("entry"),
+        rows = []
+        if graphics:
+            row = {"stage": "ia"}
+            if pipe.get("topo"):
+                row["topo"] = pipe["topo"]
+            rows.append(row)
+
+        if "vs" in stages:
+            rows.append({"stage": "vs", "sid": stages["vs"].get("sid"), "bind": stages["vs"].get("bind") or {}})
+
+        if graphics:
+            rows.append(
+                {
+                    "stage": "rs",
+                    "rast": pipe.get("rast"),
+                    "viewport": pipe.get("viewport") or [],
+                    "scissor": pipe.get("scissor") or [],
                 }
-            stages.append(entry)
+            )
 
-        context = self._pass_context_for_eid(eid)
-        packet = {
-            "eid": eid,
-            "name": action.customName or action.GetName(self.ctx.GetStructuredFile()),
-            "type": kind,
-            "pipeline": "graphics" if graphics else ("compute" if kind == "dispatch" else kind),
-            "pass": (context.get("parent_pass") or {}).get("pass"),
-            "counts": {
-                "idx": int(getattr(action, "numIndices", 0) or 0),
-                "inst": int(getattr(action, "numInstances", 0) or 0),
-            },
-            "stages": stages,
-            "bind": {key: int(res.get(key, 0) or 0) for key in ("srv", "uav", "cbv", "smp")},
-        }
+        if "ps" in stages:
+            rows.append({"stage": "ps", "sid": stages["ps"].get("sid"), "bind": stages["ps"].get("bind") or {}})
 
-        return {
-            "ok": True,
-            "mode": "summary",
-            "data": packet,
-            "err": None,
-            "meta": {
-                "cap": "active",
-                "truncated": False,
-                "hint": 'Stage row only. detail="full" adds context, io, state and one stage\'s shader block.',
-            },
-        }
+        if graphics:
+            row = {"stage": "om", "rt": pipe.get("rt") or []}
+            if pipe.get("ds"):
+                row["ds"] = pipe["ds"]
+            row["blend"] = pipe.get("blend")
+            row.update(pipe.get("blend_extra") or {})
+            rows.append(row)
 
-    def _output_names(self, action):
-        """Render targets and depth target this event writes, by name only."""
+        if "cs" in stages:
+            rows.append({"stage": "cs", "sid": stages["cs"].get("sid"), "bind": stages["cs"].get("bind") or {}})
 
-        def name_of(rid):
-            text = str(rid) if rid is not None else ""
-            if not text or "Null" in text or text == "ResourceId::0":
-                return None
-            try:
-                return self.ctx.GetResourceName(rid)
-            except Exception as exc:
-                self._warn_swallow("packet.output_name", exc)
-                return None
-
-        names = []
-        try:
-            for rid in action.outputs:
-                label = name_of(rid)
-                if label:
-                    names.append(label)
-        except Exception as exc:
-            self._warn_swallow("packet.outputs", exc)
-        try:
-            depth = name_of(getattr(action, "depthOut", None))
-        except Exception as exc:
-            self._warn_swallow("packet.depth_out", exc)
-            depth = None
-        return names, depth
-
-    def _full_draw_packet(self, eid, action):
-        pipe = self.inspect_pipeline_state({"eid": eid})
-        kind = self._action_type(action)
-        if kind == "dispatch":
-            shader = self.inspect_shader({"eid": eid, "stage": "cs"})
-        else:
-            shader = self.inspect_shader({"eid": eid, "stage": "ps"})
-
-        packet = {
-            "eid": eid,
-            "name": action.customName or action.GetName(self.ctx.GetStructuredFile()),
-            "type": kind,
-            "context": self._pass_context_for_eid(eid),
-            "counts": {
-                "idx": int(getattr(action, "numIndices", 0) or 0),
-                "inst": int(getattr(action, "numInstances", 0) or 0),
-            },
-            "pipe": pipe["data"] if pipe["ok"] else None,
-            "shader": shader["data"] if shader and shader["ok"] else None,
-            "io": self._event_io_packet(action, kind),
-            "state": self._fixed_function_state(eid),
-        }
+        # A stage that bound nothing has no `bind` key rather than an empty
+        # object: absent means "this stage has no bindings", and an empty map
+        # would be a second way to say it.
+        for row in rows:
+            if row.get("bind") == {}:
+                row.pop("bind")
 
         return {
             "ok": True,
             "mode": "summary",
-            "data": packet,
+            "data": {
+                "eid": eid,
+                "type": kind,
+                "pipeline": "graphics" if graphics else "compute",
+                "pass": self._parent_marker_label(eid),
+                "args": self._call_args(action, kind),
+                "pipeline_state": rows,
+            },
             "err": None,
             "meta": {"cap": "active", "truncated": False},
         }
+
+    # Event-chunk parameter names, normalised to engine-neutral keys. D3D11,
+    # D3D12, GL and Vulkan spell the same draw argument differently; the caller
+    # should not have to know which API produced the capture to read it.
+    _ARG_KEYS = {
+        "vertexcountperinstance": "vertex_count",
+        "vertexcount": "vertex_count",
+        "indexcountperinstance": "index_count",
+        "indexcount": "index_count",
+        "instancecount": "instance_count",
+        "startindexlocation": "start_index",
+        "indexoffset": "start_index",
+        "startvertexlocation": "start_vertex",
+        "vertexoffset": "start_vertex",
+        "basevertexlocation": "base_vertex",
+        "startinstancelocation": "start_instance",
+        "instanceoffset": "start_instance",
+    }
+    _ARG_ORDER = ("index_count", "vertex_count", "instance_count", "start_index", "start_vertex", "base_vertex", "start_instance")
+
+    @staticmethod
+    def _sd_scalar(node):
+        """One structured-data leaf as a JSON scalar."""
+
+        try:
+            basic = str(node.type.basetype).split(".")[-1]
+        except Exception:
+            basic = ""
+        pod = node.data.basic
+        try:
+            if basic == "Resource":
+                return str(pod.id)
+            if basic == "Float":
+                return float(pod.d)
+            if basic == "Boolean":
+                return bool(pod.b)
+            if basic == "String":
+                return str(pod.c)
+            if basic == "SignedInteger":
+                return int(pod.i)
+            if basic == "UnsignedInteger":
+                return int(pod.u)
+            return int(pod.i)
+        except Exception:
+            return None
+
+    def _call_args(self, action, kind):
+        """The parameters this call was made with, straight from the chunk.
+
+        `counts` used to restate two of these five numbers; keeping both would
+        write the same fact twice. `pCommandList` is dropped: it is identical
+        for every draw in the list and is an unreadable id string. Zeroes stay -
+        a non-zero `base_vertex` is how merged meshes and reused instances show
+        up, and omitting it would leave the caller unable to tell "0" from
+        "not read".
+        """
+
+        try:
+            full_name = action.GetName(self.ctx.GetStructuredFile()) or ""
+        except Exception:
+            full_name = ""
+        call = full_name.split("(")[0].split("::")[-1].strip() or self._action_name(action)
+        args = {"call": call}
+
+        params = self._chunk_params(action)
+        groups = []
+        for name, value in params.items():
+            lowered = name.lower()
+            if lowered in ("threadgroupcountx", "threadgroupcounty", "threadgroupcountz"):
+                groups.append(value)
+                continue
+            key = self._ARG_KEYS.get(lowered)
+            if key is not None and key not in args:
+                args[key] = value
+
+        if kind == "dispatch":
+            if len(groups) == 3 and all(isinstance(value, int) for value in groups):
+                args["thread_groups"] = groups
+            else:
+                args["thread_groups"] = None
+                args["indirect"] = True
+
+        return {
+            key: args[key]
+            for key in ("call", "thread_groups", "indirect") + self._ARG_ORDER
+            if key in args
+        }
+
+    def _chunk_params(self, action):
+        """The child values of the chunk that issued this call.
+
+        One action can span several chunks - D3D12 emits state changes first and
+        the draw last - so the candidates are tried from the end, and the one
+        that actually carries a call parameter wins. Reading `events[0]` instead
+        returns whichever chunk came first, which on this capture is an
+        unrelated query-scope call.
+        """
+
+        structured = self.ctx.GetStructuredFile()
+        if structured is None:
+            return {}
+        try:
+            events = list(action.events)
+        except Exception:
+            return {}
+        if not events:
+            return {}
+        chunks = list(getattr(structured, "chunks", []) or [])
+        wanted = set(self._ARG_KEYS) | {"threadgroupcountx", "threadgroupcounty", "threadgroupcountz"}
+
+        fallback = None
+        for event in reversed(events):
+            index = int(getattr(event, "chunkIndex", -1))
+            if not 0 <= index < len(chunks):
+                continue
+            values = self._chunk_values(chunks[index])
+            if fallback is None:
+                fallback = values
+            if any(name.lower() in wanted for name in values):
+                return values
+        return fallback or {}
+
+    @staticmethod
+    def _chunk_values(chunk):
+        values = {}
+        try:
+            count = int(chunk.NumChildren())
+        except Exception:
+            return values
+        for position in range(count):
+            try:
+                child = chunk.GetChild(position)
+            except Exception:
+                continue
+            name = str(getattr(child, "name", "") or "")
+            if not name or name == "pCommandList":
+                continue
+            try:
+                if child.NumChildren() > 0:
+                    continue
+            except Exception:
+                pass
+            value = PacketServiceMixin._sd_scalar(child)
+            if value is not None:
+                values[name] = value
+        return values
 
     def _collect_children(self, eid, limit):
         action = self.ctx.GetAction(eid)
@@ -511,15 +521,15 @@ class PacketServiceMixin:
         ]
         return any(token in marker_l for token in editor_tokens)
 
-    def _pass_outputs(self, eid, detail="summary"):
+    def _pass_outputs(self, eid):
         """What the pass writes: the subtree's outputs, de-duplicated by rid.
 
         A marker node owns no ``outputs`` of its own - only the draws and clears
         inside it do - so reading the node alone reports "writes nothing" for
         every real pass. Walking the subtree instead folds the many draws that
         share one render target into a single entry, which is the level this
-        packet is for; a per-slot list stays available through ``detail="full"``
-        on one event, where the slot really is that event's MRT index.
+        packet is for; per-slot detail belongs to one event, where the slot
+        really is that event's MRT index.
         """
 
         action = self.ctx.GetAction(eid)
@@ -532,45 +542,36 @@ class PacketServiceMixin:
 
         def depth_of(node):
             rid = getattr(node, "depthOut", None)
-            text = str(rid) if rid is not None else ""
-            if text and "Null" not in text and text != "ResourceId::0":
-                return rid, text
-            return None
+            return rid if self._live_rid(rid) else None
 
         def descend(node):
             found = depth_of(node)
             if found is not None and packet["out_ds"] is None:
-                packet["out_ds"] = self._output_entry(found[1], found[0], terminal_eid, detail)
+                packet["out_ds"] = self._output_entry(found, terminal_eid)
             for rid in getattr(node, "outputs", None) or []:
+                if not self._live_rid(rid):
+                    continue
                 text = str(rid)
-                if not text or "Null" in text or text == "ResourceId::0" or text in seen:
+                if text in seen:
                     continue
                 seen.add(text)
-                written.append((text, rid))
+                written.append(rid)
             for child in getattr(node, "children", None) or []:
                 descend(child)
 
         descend(action)
-        packet["out_rt"] = [self._output_entry(rid_str, rid, terminal_eid, detail) for rid_str, rid in written]
+        packet["out_rt"] = [self._output_entry(rid, terminal_eid) for rid in written]
         return packet
 
-    def _output_entry(self, rid_str, rid, terminal_eid, detail="summary"):
-        """One written resource. Summary names it and its next reader; the whole
-        producer/first-read chain is what ``detail="full"`` adds, because it is
-        three lookups per resource for a question most callers do not ask."""
+    def _output_entry(self, rid, terminal_eid):
+        """One written resource: what it is, and who reads it next."""
 
-        entry = {
-            "rid": rid_str,
+        return {
+            "rid": self._rid_number(rid),
             "name": self.ctx.GetResourceName(rid),
             "meta": self._resource_meta(rid),
+            "next": self._first_consumers(rid, terminal_eid, 1),
         }
-        if detail == "full":
-            entry["producer"] = self._producer_info(rid, terminal_eid)
-            entry["last_write"] = self._last_write_info(rid)
-            entry["first_read"] = self._first_read_info(rid, terminal_eid)
-            entry["first_ps_read"] = self._first_stage_read_info(rid, terminal_eid, "PS_")
-        entry["next"] = self._first_consumers(rid, terminal_eid, 3 if detail == "full" else 1)
-        return entry
 
     def _find_representative_eid(self, eid):
         action = self.ctx.GetAction(eid)
@@ -590,319 +591,3 @@ class PacketServiceMixin:
 
         return visit(action)
 
-    def _event_io_packet(self, action, kind):
-        packet = {
-            "in_tex": [],
-            "in_tex_meta": {
-                "total_bindings": 0,
-                "unique_resources": 0,
-                "reported_resources": 0,
-                "truncated": False,
-                "cap": 8,
-                "stage_bindings": {},
-            },
-            "out_rt": [],
-            "out_rt_meta": {
-                "total_resources": 0,
-                "reported_resources": 0,
-                "truncated": False,
-                "cap": 8,
-            },
-            "out_uav": [],
-            "out_uav_meta": {
-                "total_bindings": 0,
-                "unique_resources": 0,
-                "reported_resources": 0,
-                "truncated": False,
-                "cap": 8,
-                "stage_bindings": {},
-            },
-            "out_ds": None,
-            "out_next": [],
-            "out_next_meta": {
-                "source_resources_considered": 0,
-                "reported_uses": 0,
-                "truncated": False,
-                "resource_cap": 4,
-                "use_cap": 8,
-            },
-        }
-        eid = action.eventId
-
-        def collect(controller):
-            controller.SetFrameEvent(eid, True)
-            pipe = controller.GetPipelineState()
-
-            if kind == "dispatch":
-                stages = [("CS", rd.ShaderStage.Compute)]
-            else:
-                stages = [
-                    ("VS", rd.ShaderStage.Vertex),
-                    ("HS", rd.ShaderStage.Hull),
-                    ("DS", rd.ShaderStage.Domain),
-                    ("GS", rd.ShaderStage.Geometry),
-                    ("PS", rd.ShaderStage.Pixel),
-                ]
-
-            input_map = {}
-            out_rt_map = {}
-            out_uav_map = {}
-            out_rids = []
-
-            for stage_name, stage in stages:
-                stage_binding_count = 0
-                try:
-                    for srv in pipe.GetReadOnlyResources(stage, False):
-                        stage_binding_count += 1
-                        rid = srv.descriptor.resource
-                        rid_str = str(rid)
-                        if not rid_str or "Null" in rid_str or rid_str == "ResourceId::0":
-                            continue
-                        slot = int(getattr(srv.access, "index", -1) or -1)
-                        entry = input_map.get(rid_str)
-                        if entry is None:
-                            entry = {
-                                "rid": rid_str,
-                                "name": self.ctx.GetResourceName(rid),
-                                "meta": self._resource_meta(rid),
-                                "stages": [],
-                                "slots": [],
-                            }
-                            input_map[rid_str] = entry
-                        if stage_name not in entry["stages"]:
-                            entry["stages"].append(stage_name)
-                        slot_ref = {"stage": stage_name, "slot": slot}
-                        if slot_ref not in entry["slots"]:
-                            entry["slots"].append(slot_ref)
-                except Exception as exc:
-                    self._warn_swallow("packets.event_io.read_only_resources", exc)
-                packet["in_tex_meta"]["stage_bindings"][stage_name] = stage_binding_count
-                packet["in_tex_meta"]["total_bindings"] += stage_binding_count
-
-            try:
-                if kind != "dispatch":
-                    for idx, rid in enumerate(action.outputs):
-                        rid_str = str(rid)
-                        if not rid_str or "Null" in rid_str or rid_str == "ResourceId::0":
-                            continue
-                        out_rids.append((rid, rid_str))
-                        out_rt_map[rid_str] = {
-                            "rid": rid_str,
-                            "name": self.ctx.GetResourceName(rid),
-                            "slot": idx,
-                            "meta": self._resource_meta(rid),
-                        }
-
-                    rid = action.depthOut
-                    rid_str = str(rid)
-                    if rid_str and "Null" not in rid_str and rid_str != "ResourceId::0":
-                        packet["out_ds"] = {
-                            "rid": rid_str,
-                            "name": self.ctx.GetResourceName(rid),
-                            "meta": self._resource_meta(rid),
-                        }
-
-                    if not out_rt_map and packet["out_ds"] is None:
-                        try:
-                            outs = pipe.GetOutputTargets()
-                            for idx, rt in enumerate(outs):
-                                rid = getattr(rt, "resource", None)
-                                rid_str = str(rid)
-                                if not rid_str or "Null" in rid_str or rid_str == "ResourceId::0":
-                                    continue
-                                out_rt_map[rid_str] = {
-                                    "rid": rid_str,
-                                    "name": self.ctx.GetResourceName(rid),
-                                    "slot": idx,
-                                    "meta": self._resource_meta(rid),
-                                }
-                                out_rids.append((rid, rid_str))
-                        except Exception as exc:
-                            self._warn_swallow("packets.event_io.output_targets", exc)
-            except Exception as exc:
-                self._warn_swallow("packets.event_io.outputs", exc)
-
-            uav_stages = [("CS", rd.ShaderStage.Compute)] if kind == "dispatch" else [("PS", rd.ShaderStage.Pixel)]
-            for stage_name, stage in uav_stages:
-                stage_binding_count = 0
-                try:
-                    for uav in pipe.GetReadWriteResources(stage, False):
-                        stage_binding_count += 1
-                        rid = uav.descriptor.resource
-                        rid_str = str(rid)
-                        if not rid_str or "Null" in rid_str or rid_str == "ResourceId::0":
-                            continue
-                        slot = int(getattr(uav.access, "index", -1) or -1)
-                        entry = out_uav_map.get(rid_str)
-                        if entry is None:
-                            entry = {
-                                "rid": rid_str,
-                                "name": self.ctx.GetResourceName(rid),
-                                "meta": self._resource_meta(rid),
-                                "stages": [],
-                                "slots": [],
-                            }
-                            out_uav_map[rid_str] = entry
-                            out_rids.append((rid, rid_str))
-                        if stage_name not in entry["stages"]:
-                            entry["stages"].append(stage_name)
-                        slot_ref = {"stage": stage_name, "slot": slot}
-                        if slot_ref not in entry["slots"]:
-                            entry["slots"].append(slot_ref)
-                except Exception as exc:
-                    self._warn_swallow("packets.event_io.read_write_resources", exc)
-                packet["out_uav_meta"]["stage_bindings"][stage_name] = stage_binding_count
-                packet["out_uav_meta"]["total_bindings"] += stage_binding_count
-
-            in_items = list(input_map.values())
-            out_rt_items = list(out_rt_map.values())
-            out_uav_items = list(out_uav_map.values())
-
-            packet["in_tex_meta"]["unique_resources"] = len(in_items)
-            packet["in_tex_meta"]["reported_resources"] = min(len(in_items), packet["in_tex_meta"]["cap"])
-            packet["in_tex_meta"]["truncated"] = len(in_items) > packet["in_tex_meta"]["cap"]
-            packet["out_rt_meta"]["total_resources"] = len(out_rt_items)
-            packet["out_rt_meta"]["reported_resources"] = min(len(out_rt_items), packet["out_rt_meta"]["cap"])
-            packet["out_rt_meta"]["truncated"] = len(out_rt_items) > packet["out_rt_meta"]["cap"]
-            packet["out_uav_meta"]["unique_resources"] = len(out_uav_items)
-            packet["out_uav_meta"]["reported_resources"] = min(len(out_uav_items), packet["out_uav_meta"]["cap"])
-            packet["out_uav_meta"]["truncated"] = len(out_uav_items) > packet["out_uav_meta"]["cap"]
-
-            packet["in_tex"] = in_items[: packet["in_tex_meta"]["cap"]]
-            packet["out_rt"] = out_rt_items[: packet["out_rt_meta"]["cap"]]
-            packet["out_uav"] = out_uav_items[: packet["out_uav_meta"]["cap"]]
-
-            downstream = []
-            unique_out_rids = []
-            seen_out_rids = set()
-            for rid, rid_str in out_rids:
-                if rid_str in seen_out_rids:
-                    continue
-                seen_out_rids.add(rid_str)
-                unique_out_rids.append((rid, rid_str))
-            packet["out_next_meta"]["source_resources_considered"] = min(
-                len(unique_out_rids), packet["out_next_meta"]["resource_cap"]
-            )
-            packet["out_next_meta"]["truncated"] = len(unique_out_rids) > packet["out_next_meta"]["resource_cap"]
-            for rid, rid_str in unique_out_rids[: packet["out_next_meta"]["resource_cap"]]:
-                try:
-                    usage_items = controller.GetUsage(rid)
-                except Exception:
-                    continue
-                for use in usage_items:
-                    if use.eventId <= eid:
-                        continue
-                    downstream.append(
-                        {
-                            "src": rid_str,
-                            "eid": use.eventId,
-                            "usage": str(use.usage).split(".")[-1],
-                        }
-                    )
-                    if len(downstream) >= packet["out_next_meta"]["use_cap"]:
-                        break
-                if len(downstream) >= packet["out_next_meta"]["use_cap"]:
-                    break
-
-            packet["out_next"] = downstream
-            packet["out_next_meta"]["reported_uses"] = len(downstream)
-            if len(downstream) >= packet["out_next_meta"]["use_cap"]:
-                packet["out_next_meta"]["truncated"] = True
-
-        self.ctx.Replay().BlockInvoke(collect)
-        for item in packet["out_next"]:
-            use_action = self.ctx.GetAction(int(item.get("eid", 0) or 0))
-            if use_action is None:
-                continue
-            item["name"] = self._action_name(use_action)
-            item["type"] = self._action_type(use_action)
-            ctx = self._pass_context_for_eid(use_action.eventId)
-            root_pass = ctx.get("root_pass") or {}
-            parent_pass = ctx.get("parent_pass") or {}
-            item["pass"] = root_pass.get("pass") or parent_pass.get("pass") or ctx.get("marker_path") or None
-        return packet
-
-    def _fixed_function_state(self, eid):
-        state = {
-            "api": str(self.ctx.APIProps().pipelineType),
-            "source_api": "D3D11",
-            "limited_to_source_api": False,
-            "blend": None,
-            "depth": None,
-            "rast": None,
-        }
-
-        def collect(controller):
-            controller.SetFrameEvent(eid, True)
-            if "D3D11" not in state["api"]:
-                state["limited_to_source_api"] = True
-                return
-            try:
-                d3d11 = controller.GetD3D11PipelineState()
-            except Exception as exc:
-                state["limited_to_source_api"] = True
-                self._warn_swallow("packets.fixed_function_state.get_d3d11_pipeline_state", exc)
-                return
-            if d3d11 is None:
-                state["limited_to_source_api"] = True
-                return
-
-            try:
-                om = d3d11.outputMerger
-                bs = om.blendState
-                targets = []
-                try:
-                    for idx, blend in enumerate(bs.blends):
-                        targets.append(
-                            {
-                                "slot": idx,
-                                "enabled": bool(blend.enabled),
-                                "logic_enabled": bool(blend.logicOperationEnabled),
-                                "logic_op": str(blend.logicOperation).split(".")[-1],
-                                "color": {
-                                    "src": str(blend.colorBlend.source).split(".")[-1],
-                                    "dst": str(blend.colorBlend.destination).split(".")[-1],
-                                    "op": str(blend.colorBlend.operation).split(".")[-1],
-                                },
-                                "alpha": {
-                                    "src": str(blend.alphaBlend.source).split(".")[-1],
-                                    "dst": str(blend.alphaBlend.destination).split(".")[-1],
-                                    "op": str(blend.alphaBlend.operation).split(".")[-1],
-                                },
-                                "write_mask": int(getattr(blend, "writeMask", 0) or 0),
-                            }
-                        )
-                except Exception as exc:
-                    self._warn_swallow("packets.fixed_function_state.blend_targets", exc)
-                    targets = []
-                state["blend"] = {
-                    "alpha_to_coverage": bool(bs.alphaToCoverage),
-                    "independent_blend": bool(bs.independentBlend),
-                    "targets": targets,
-                }
-            except Exception as exc:
-                self._warn_swallow("packets.fixed_function_state.blend_state", exc)
-
-            try:
-                om = d3d11.outputMerger
-                ds = om.depthStencilState
-                state["depth"] = {
-                    "enabled": bool(ds.depthEnable),
-                    "func": str(ds.depthFunction).split(".")[-1],
-                    "write": bool(ds.depthWrites),
-                }
-            except Exception as exc:
-                self._warn_swallow("packets.fixed_function_state.depth_state", exc)
-
-            try:
-                rast = d3d11.rasterizer.state
-                state["rast"] = {
-                    "fill": str(rast.fillMode).split(".")[-1],
-                    "cull": str(rast.cullMode).split(".")[-1],
-                    "front_ccw": bool(rast.frontCCW),
-                }
-            except Exception as exc:
-                self._warn_swallow("packets.fixed_function_state.rasterizer_state", exc)
-
-        self.ctx.Replay().BlockInvoke(collect)
-        return state

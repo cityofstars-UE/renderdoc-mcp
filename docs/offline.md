@@ -33,7 +33,7 @@ scans a directory. Use `find_latest_capture(directory=...)` when you actually wa
 
 ## What does not work offline
 
-- `find_events`, `list_marker_tree`, `get_frame_packet`, `get_pass_packet`, `get_draw_packet`
+- `find_events`, `list_marker_tree`, `get_frame_packet`, `get_pass_packet`, `inspect_pass`
 - `inspect_pipeline_state`, `inspect_shader`, shader code/disassembly, cbuffer and buffer reads
 - mesh, texture, overlay, pixel-history, shader-debug exports
 - everything else in [tools.md](tools.md) that is not marked **H** or **O**

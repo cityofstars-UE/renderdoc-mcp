@@ -21,7 +21,7 @@ Cheapest sufficient evidence first:
 3. `list_marker_tree` / `find_events` — narrow to the region of interest.
 4. `get_pass_packet` — pass IO and one representative draw (its `rep_draw` already embeds a draw
    packet, so do not immediately re-query it).
-5. `get_draw_packet` / `inspect_pipeline_state` / `inspect_shader` — only for events that matter.
+5. `inspect_pass` / `inspect_pipeline_state` / `inspect_shader` — only for events that matter.
 6. `inspect_texture_usage` — producer, first reader, last write for one RT or input.
 7. `get_shader_code` — source first, disassembly fallback; page with `offset`.
 8. Exports only when an image, binary, or mesh is the actual evidence.
@@ -48,7 +48,7 @@ With more than one frontend window:
 
 1. `compare_capture_contexts` — map, CVars, RHI, selection.
 2. `compare_pass_lists` — passes added/removed, per-pass draw/dispatch deltas.
-3. `compare_draw_packets` — shader, counts, IO changes for the same draw.
+3. `compare_draw_packets` — shader, bindings and call-argument changes for the same draw.
 4. `compare_texture_usage_artifacts` — producer/first-read/last-write shifts.
 5. `compare_packet_artifacts` — anything else, field by field.
 

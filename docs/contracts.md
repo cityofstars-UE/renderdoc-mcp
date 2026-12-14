@@ -117,13 +117,15 @@ referenced by id, not re-sent.
 
 - `inspect_shader.bind` is the stage-local binding table; pass-level `res` counts aggregate all
   stages. Never compare the two as if they shared a basis.
-- `get_draw_packet.io.in_tex` is deduplicated across stages; `out_next` is a capped early-consumer
-  sample. Judge coverage with the `*_meta` blocks.
-- `context.parent_pass` is the nearest enclosing marker; `context.root_pass` is the outermost.
-  `context.position`/`neighbors` are scoped to the nearest marker.
+- `inspect_pass.pipeline_state` lists only the stages the event runs, in flow order, and carries no
+  `active` flag: absent = not entered. `bind` omits empty categories, so a missing `uav` means unbound.
+- `inspect_pass.pass` is the nearest enclosing marker's label only; ancestry and ranges live in
+  `list_marker_tree`, and siblings come from `find_events.parent_eid`.
 - `inspect_mesh.attrs` is the input layout; `vbs`/`ib` are bindings. Geometry itself comes from
   `export_mesh` / `export_postvs`.
-- Fixed-function `blend`/`depth`/`rast` blocks come from D3D11 state. On other APIs
+- `inspect_pass.rast`/`blend` read the generic `GetRasterState()`/`GetColorBlends()` and add the
+  API-specific extras when the API exposes them; fields an API cannot express are absent, never `null`.
+- Fixed-function `blend`/`depth` blocks in older packets came from D3D11 state. On other APIs
   `state.limited_to_source_api=true`; treat those fields as absent rather than defaulted.
 - Pixel history and shader debug traces cover mip0 with a top-left origin, and the debug trace is
   a simulation of the pixel — compare against the rendered output before asserting GPU behavior.

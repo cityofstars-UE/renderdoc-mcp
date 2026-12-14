@@ -78,8 +78,8 @@ def compare_draw_packets(file_a: str | Path, file_b: str | Path) -> Envelope:
             "summary": {
                 "changed": len(changes),
                 "shader_changed": _shader_ref(left_payload) != _shader_ref(right_payload),
-                "io_changed": _io_summary(left_payload) != _io_summary(right_payload),
-                "counts_changed": left_payload.get("counts") != right_payload.get("counts"),
+                "bindings_changed": _binding_summary(left_payload) != _binding_summary(right_payload),
+                "args_changed": left_payload.get("args") != right_payload.get("args"),
             },
             "changes": changes,
         },
@@ -319,6 +319,8 @@ def _extract_packet_payload(payload: Any) -> dict[str, Any] | None:
         return None
     recognized_keys = {
         "eid",
+        "pipeline_state",
+        "args",
         "shader",
         "pipe",
         "io",
@@ -396,6 +398,23 @@ def _collect_json_changes(left: Any, right: Any, prefix: tuple[str, ...]) -> lis
 
 
 def _shader_ref(packet: dict[str, Any]) -> dict[str, Any] | None:
+    """Which shader sits at which stage.
+
+    The diagram lists `sid` per stage row and does not nest a whole
+    `inspect_shader` block, so "did the shader change" is a map comparison.
+    Artifacts saved before the rename still carry the old block.
+    """
+
+    rows = packet.get("pipeline_state")
+    if isinstance(rows, list):
+        stages = {
+            row.get("stage"): row.get("sid")
+            for row in rows
+            if isinstance(row, dict) and row.get("sid") is not None
+        }
+        if stages:
+            return stages
+
     shader = packet.get("shader")
     if not isinstance(shader, dict):
         return None
@@ -409,7 +428,29 @@ def _shader_ref(packet: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
-def _io_summary(packet: dict[str, Any]) -> dict[str, Any]:
+def _binding_summary(packet: dict[str, Any]) -> dict[str, Any]:
+    """How much each stage bound, per category.
+
+    Absent category = nothing bound (the packet omits empty lists), so only the
+    categories that are present need a count.
+    """
+
+    rows = packet.get("pipeline_state")
+    if not isinstance(rows, list):
+        return _legacy_io_summary(packet)
+
+    summary: dict[str, Any] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        counts = {key: len(items or []) for key, items in (row.get("bind") or {}).items()}
+        if row.get("rt"):
+            counts["rt"] = len(row["rt"] or [])
+        summary[row.get("stage")] = counts
+    return summary
+
+
+def _legacy_io_summary(packet: dict[str, Any]) -> dict[str, Any]:
     io = packet.get("io")
     if not isinstance(io, dict):
         return {}
@@ -423,13 +464,15 @@ def _io_summary(packet: dict[str, Any]) -> dict[str, Any]:
 
 
 def _draw_packet_overview(packet: dict[str, Any]) -> dict[str, Any]:
+    rows = packet.get("pipeline_state")
     return {
         "eid": packet.get("eid"),
-        "name": packet.get("name"),
         "type": packet.get("type"),
-        "counts": packet.get("counts"),
-        "shader": _shader_ref(packet),
-        "io": _io_summary(packet),
+        "pipeline": packet.get("pipeline"),
+        "pass": packet.get("pass"),
+        "args": packet.get("args"),
+        "stages": [row.get("stage") for row in rows if isinstance(row, dict)] if isinstance(rows, list) else None,
+        "shaders": _shader_ref(packet),
     }
 
 

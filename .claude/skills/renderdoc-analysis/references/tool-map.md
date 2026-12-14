@@ -36,7 +36,7 @@ Start with:
 
 Add when needed:
 
-- `get_draw_packet` for a representative event
+- `inspect_pass` for a representative event
 - `inspect_pipeline_state`
 - `inspect_shader`
 - `inspect_texture_usage` for important outputs
@@ -56,7 +56,7 @@ Start with:
 Add when needed:
 
 - `get_pass_packet` for producer or consumer context
-- `get_draw_packet` when a single event matters more than the pass summary
+- `inspect_pass` when a single event matters more than the pass summary
 
 Good stopping point:
 
@@ -67,7 +67,7 @@ Good stopping point:
 
 Start with:
 
-- `get_draw_packet`
+- `inspect_pass`
 
 Add when needed:
 
@@ -84,7 +84,7 @@ Good stopping point:
 
 Start with:
 
-- `get_draw_packet`
+- `inspect_pass`
 - `inspect_mesh` for draw events
 - `inspect_shader` for `vs + ps` on draw events, or `cs` on dispatch events
 
@@ -116,7 +116,7 @@ Good stopping point:
 
 Start with:
 
-- `get_draw_packet`
+- `inspect_pass`
 - `inspect_shader` for the target stage
 - `save_event_output_texture` for the baseline output
 - `get_target_shader_encodings`

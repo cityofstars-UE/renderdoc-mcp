@@ -18,7 +18,7 @@ description: Find render events (draws, dispatches, copies, clears, resolves) in
   - `resolve` — resolves MSAA
   - `marker` — a group node that owns children
   - `action` — bookkeeping with no GPU work
-- **Marker path** — the ancestor labels joined by `" / "`. It is not a filter and `find_events` does not return it: the tree file expresses the same thing as indentation. `get_draw_packet` and `get_pass_packet` still hand it back as `context.marker_path` once you have an eid.
+- **Marker path** — the ancestor labels joined by `" / "`. It is not a filter and `find_events` does not return it: the tree file expresses the same thing as indentation. Once you have an eid, `inspect_pass` gives back only the nearest enclosing marker as `pass`; the full chain stays in the tree file.
 
 ## Practical use
 
@@ -48,7 +48,7 @@ Two steps: the tree says where, `find_events` says what. A path string cannot do
 ## When to leave this tool
 
 - **The whole hierarchy, with per-pass counts**: `list_marker_tree` — one file instead of one path per row.
-- **One event's resources, shaders, pipeline state**: `/Skills/inspect-event`, which starts at `get_draw_packet` and keys everything by the eid this tool gave you.
+- **One event's resources, shaders, pipeline state**: `/Skills/inspect-event`, which starts at `inspect_pass` and keys everything by the eid this tool gave you.
 - **Whole-capture inventories**: `export_capture_inventory`, not repeated pages.
 
 When a query returns nothing, check in order: `types` (empty, or a typo), then `limit`/`truncated`, then whether the word sits on a marker rather than the row, then `exclude_names` fighting a positive filter.

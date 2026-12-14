@@ -1,5 +1,5 @@
 {
-  "method": "get_draw_packet",
+  "method": "inspect_pass",
   "params": {
     "eid": 21115
   }

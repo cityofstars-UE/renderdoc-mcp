@@ -57,7 +57,7 @@ Decision tree:
 1. `get_pass_packet` is the required entry.
 2. If the pass is only clear/copy/resolve, conclude and stop.
 3. Use `data.rep_draw` first. It already includes `pipe` and `shader`.
-4. Only call `get_draw_packet`, `inspect_pipeline_state`, or `inspect_shader` when you need a non-representative event.
+4. Only call `inspect_pass`, `inspect_pipeline_state`, or `inspect_shader` when you need a non-representative event.
 5. Cluster the pass before naming it. Let the dominant cluster decide the family.
 6. Default to one `inspect_texture_usage` on RT slot 0.
 7. Only inspect a second RT when the pass is multi-RT and RT semantics matter. Hard cap: 2 RTs.
@@ -73,7 +73,7 @@ Default path:
 
 1. `inspect_texture_usage`
 2. `get_pass_packet` only for the producer or first key consumer
-3. `get_draw_packet` only if one specific event matters
+3. `inspect_pass` only if one specific event matters
 4. Write the result with `references/report-format.md`
 
 ## analyze-material-usage
@@ -82,7 +82,7 @@ Use for shader bindings, sampled textures, and likely material role.
 
 Default path:
 
-1. `get_draw_packet`
+1. `inspect_pass`
 2. use packet shader data first
 3. call `inspect_shader` only if packet shader data is not enough
 4. `inspect_texture_usage` only for the few bindings that matter
@@ -95,7 +95,7 @@ Use for one draw or dispatch when the goal is to restore shader behavior at high
 
 Default path:
 
-1. `get_draw_packet` is the required entry.
+1. `inspect_pass` is the required entry.
 2. Use draw-packet `context` first for marker path, parent pass, root pass, position, and neighbors. Add `get_pass_packet` only when broader pass role or sibling evidence beyond packet context matters.
 3. For draws, `inspect_mesh` is the default, not optional. You need vertex attributes plus vertex/index buffer bindings before explaining the shader. For dispatches, mark geometry as not applicable.
 4. For draws, inspect both `vs` and `ps` unless one stage is proven irrelevant. For dispatches, inspect `cs`.
@@ -176,7 +176,7 @@ Use only when the user asks to test a shader modification, or when a specific sh
 Default path:
 
 1. Select the live target with `list_live_windows` when needed, and pass `window_id` to every live tool call.
-2. Inspect the target action first with `get_draw_packet` and `inspect_shader`; identify `eid`, `stage`, current shader RID, entry point, likely compile profile, and output RT/UAV.
+2. Inspect the target action first with `inspect_pass` and `inspect_shader`; identify `eid`, `stage`, current shader RID, entry point, likely compile profile, and output RT/UAV.
 3. Export or reuse the decompiled HLSL in the action working directory. Keep edits minimal and close to the Ruri output.
 4. Save a baseline output image with `save_event_output_texture` before applying any edit.
 5. Call `get_target_shader_encodings` and require `HLSL` support before compiling HLSL.

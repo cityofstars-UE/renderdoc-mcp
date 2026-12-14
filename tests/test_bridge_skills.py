@@ -157,7 +157,7 @@ class ShippedSkillTests(unittest.TestCase):
     def test_inspect_event_skill_points_at_its_entry_tool(self):
         data = self.service.get_skill({"key": "/Skills/inspect-event"})["data"]
         self.assertEqual(data["name"], "renderdoc-inspect-event")
-        self.assertIn("get_draw_packet", data["instructions"])
+        self.assertIn("inspect_pass", data["instructions"])
         self.assertIn("/Skills/find-events", data["instructions"], "it must send the caller back for an eid")
 
     def test_find_events_skill_is_discoverable(self):

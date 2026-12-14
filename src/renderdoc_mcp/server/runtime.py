@@ -164,7 +164,7 @@ class LiveToolRegistry:
             "list_marker_tree": self._list_marker_tree,
             "get_frame_packet": self._get_frame_packet,
             "get_pass_packet": self._get_pass_packet,
-            "get_draw_packet": self._get_draw_packet,
+            "inspect_pass": self._inspect_pass,
             "debug_save_overlay": self._debug_save_overlay,
             "debug_save_texture": self._debug_save_texture,
             "export_buffer": self._export_buffer,
@@ -502,13 +502,13 @@ class LiveToolRegistry:
             packet_kind="pass",
         )
 
-    def _get_draw_packet(self, params: dict[str, Any]) -> Any:
+    def _inspect_pass(self, params: dict[str, Any]) -> Any:
         include_hints = bool(params.get("include_hints"))
         sidecar = params.get("sidecar")
         call_params, window_id = self._split_window_params(params)
         call_params.pop("include_hints", None)
         call_params.pop("sidecar", None)
-        result = self.client.call("get_draw_packet", call_params, window_id=window_id)
+        result = self.client.call("inspect_pass", call_params, window_id=window_id)
         if not include_hints or not result.get("ok"):
             return result
         status = self.client.call("get_capture_status", window_id=window_id)
@@ -522,7 +522,7 @@ class LiveToolRegistry:
             str(data.get("path")),
             cap=str(data.get("cap")) if data.get("cap") is not None else "active",
             sidecar_path=str(sidecar) if sidecar else None,
-            packet_kind="draw",
+            packet_kind="event",
         )
 
     def _debug_save_overlay(self, params: dict[str, Any]) -> Any:
@@ -1328,7 +1328,6 @@ def maybe_create_fastmcp() -> Any | None:
         marker: str | None = None,
         eid: int | None = None,
         limit: int = 8,
-        detail: str = "summary",
         include_hints: bool = False,
         sidecar: str | None = None,
         window_id: str | None = None,
@@ -1339,26 +1338,23 @@ def maybe_create_fastmcp() -> Any | None:
                 "marker": marker,
                 "eid": eid,
                 "limit": limit,
-                "detail": detail,
                 "include_hints": include_hints,
                 "sidecar": sidecar,
                 "window_id": window_id,
             },
         )
 
-    @app.tool(description=descriptions["get_draw_packet"])
-    def get_draw_packet(
+    @app.tool(description=descriptions["inspect_pass"])
+    def inspect_pass(
         eid: int,
-        detail: str = "summary",
         include_hints: bool = False,
         sidecar: str | None = None,
         window_id: str | None = None,
     ) -> Any:
         return live.require(
-            "get_draw_packet",
+            "inspect_pass",
             {
                 "eid": eid,
-                "detail": detail,
                 "include_hints": include_hints,
                 "sidecar": sidecar,
                 "window_id": window_id,

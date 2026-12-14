@@ -53,9 +53,9 @@ Requires a frontend with a capture open.
 | [save_event_output_texture](tools.md#save_event_output_texture) | Save one live event output render target or depth target to an export file for before/after validation. |
 | [export_mesh](tools.md#export_mesh) | Export one live draw action's VS-input mesh to an OBJ file. |
 | [inspect_mesh](tools.md#inspect_mesh) | Return a compact mesh summary for one event from the live capture. |
-| [get_draw_packet](tools.md#get_draw_packet) | Return one event's pipeline diagram: which stages run, their shaders, the render targets it writes, and binding counts; hull/domain/geometry appear only when bound. detail=full adds context, per-slot io lists, fixed-function state and one stage's whole shader block. |
 | [get_frame_packet](tools.md#get_frame_packet) | Return a compact frame-level packet for the live capture. |
-| [get_pass_packet](tools.md#get_pass_packet) | Return a pass's written resources, its direct children, and one representative event's pipeline diagram. detail=full adds each resource's producer/first-read chain and makes the representative a full draw packet. |
+| [get_pass_packet](tools.md#get_pass_packet) | Return a pass's written resources, its direct children, and one representative event's pipeline diagram. |
+| [inspect_pass](tools.md#inspect_pass) | Return one draw or dispatch event's pipeline diagram: the stages it runs, each stage's shader and bindings, the rasterizer and viewports, the targets it writes, blend state, and the arguments the call was made with. Other event types are refused rather than answered with empty rows. |
 | [inspect_pipeline_state](tools.md#inspect_pipeline_state) | Return a compact pipeline snapshot for one event from the live capture. |
 | [export_postvs](tools.md#export_postvs) | Export raw per-instance VS output buffers and exact mesh layouts into a fresh directory. |
 | [export_shader_debug_trace](tools.md#export_shader_debug_trace) | Export complete pixel shader debugger states with exact value bits and disassembly. |

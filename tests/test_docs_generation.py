@@ -73,7 +73,7 @@ class ClassificationTests(unittest.TestCase):
         composite = set(self.categories.composite)
         offline = set(self.categories.offline_only)
 
-        self.assertIn("get_draw_packet", direct)
+        self.assertIn("inspect_pass", direct)
         self.assertIn("get_capture_status", direct)
         self.assertIn("attach_qrenderdoc", composite)
         self.assertIn("list_captures", offline)
@@ -230,7 +230,7 @@ class DocumentationShapeTests(unittest.TestCase):
             self.assertNotIn("[`", text, f"nested code span in link text on {page}")
 
     def test_tool_sections_carry_the_fields(self) -> None:
-        section = self.tools_text.split("#### get_draw_packet", 1)[1].split("\n#### ", 1)[0]
+        section = self.tools_text.split("#### inspect_pass", 1)[1].split("\n#### ", 1)[0]
         for field in ("**Shape**", "**Server**", "**Bridge**", "**Mixin**", "**Params**", "**Returns**"):
             self.assertIn(field, section)
         self.assertIn("PacketServiceMixin", section)

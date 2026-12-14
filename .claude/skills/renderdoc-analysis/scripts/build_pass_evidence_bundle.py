@@ -7,20 +7,35 @@ from pathlib import Path
 from scan_pass_visuals import call_bridge, previous_write_eid, repo_root, slugify, unique_copy, write_json
 
 
+def output_targets(draw_data: dict) -> list:
+    """The `om` row's render targets; the diagram has no flat `io` list."""
+
+    for row in draw_data.get("pipeline_state") or []:
+        if isinstance(row, dict) and row.get("stage") == "om":
+            return row.get("rt") or []
+    return []
+
+
 def shader_hash_from_draw(draw_data: dict) -> str:
-    text = str((((draw_data.get("shader") or {}).get("code") or {}).get("text") or ""))
-    for line in text.splitlines():
-        line = line.strip()
-        if line.lower().startswith("shader hash "):
-            return line[len("Shader hash ") :].strip()
-    return ""
+    """Stage -> shader id, the identity the diagram actually carries.
+
+    `inspect_pass` no longer embeds disassembly (that was the old `detail="full"`
+    block), so there is no "Shader hash" line to scrape; two draws bound to the
+    same shader ids still run the same variant.
+    """
+
+    rows = draw_data.get("pipeline_state") or []
+    return ";".join(
+        "{}={}".format(row.get("stage"), row.get("sid")) for row in rows if row.get("sid") is not None
+    )
 
 
 def classify_draw_cluster(draw_data: dict, mesh_data: dict | None) -> str:
-    counts = (draw_data.get("counts") or {})
-    idx = int(counts.get("idx", 0) or 0)
-    state = draw_data.get("state") or {}
-    depth = state.get("depth") or {}
+    args = draw_data.get("args") or {}
+    idx = int(args.get("index_count") or args.get("vertex_count") or 0)
+    # Depth state is not part of the diagram any more, so the depth-equal rule
+    # below cannot fire; cluster on layout and size only.
+    depth = {}
 
     if idx <= 6:
         return "fullscreen_draw"
@@ -141,7 +156,7 @@ def build_bundle(marker: str, rep_limit: int, export_limit: int, out_dir: Path) 
     clusters: dict[str, dict] = {}
 
     for eid in representative_actions(pass_packet):
-        draw_resp = call_bridge("get_draw_packet", {"eid": eid}, timeout=45)
+        draw_resp = call_bridge("inspect_pass", {"eid": eid}, timeout=45)
         draw_data = draw_resp.get("data") or {}
 
         mesh_data = None
@@ -160,8 +175,7 @@ def build_bundle(marker: str, rep_limit: int, export_limit: int, out_dir: Path) 
             "name": draw_data.get("name"),
             "cluster": cluster_kind,
             "shader_hash": shader_hash,
-            "counts": draw_data.get("counts"),
-            "state": draw_data.get("state"),
+            "args": draw_data.get("args"),
             "mesh": mesh_data,
             "draw": draw_data,
         }
@@ -207,7 +221,7 @@ def build_bundle(marker: str, rep_limit: int, export_limit: int, out_dir: Path) 
             "bound_textures": [],
         }
 
-        out_rt = (draw_data.get("io") or {}).get("out_rt", []) or []
+        out_rt = output_targets(draw_data)
         if out_rt:
             primary_rid = str(out_rt[0].get("rid"))
             try:
@@ -270,8 +284,10 @@ def build_bundle(marker: str, rep_limit: int, export_limit: int, out_dir: Path) 
         if top_hashes:
             lines.append(f"  shader_hashes={top_hashes}")
         rep_draw = cluster.get("representative_draw") or {}
-        counts = rep_draw.get("counts") or {}
-        lines.append(f"  idx={counts.get('idx', 0)} inst={counts.get('inst', 0)}")
+        args = rep_draw.get("args") or {}
+        lines.append(
+            f"  idx={args.get('index_count', args.get('vertex_count', 0))} inst={args.get('instance_count', 0)}"
+        )
         rep_mesh = cluster.get("representative_mesh") or {}
         attrs = [item.get("name") for item in (rep_mesh.get("attrs") or [])]
         if attrs:

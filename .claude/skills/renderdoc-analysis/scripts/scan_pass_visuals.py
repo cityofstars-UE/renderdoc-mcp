@@ -127,7 +127,7 @@ def unique_copy(src: str, dst: Path) -> Path:
 def classify_sample(sample: dict) -> str:
     overlay_ratio = float(sample.get("overlay", {}).get("coverage", 0.0) or 0.0)
     diff_ratio = float(sample.get("diff", {}).get("changeRatio", 0.0) or 0.0)
-    idx_count = int(sample.get("draw", {}).get("counts", {}).get("idx", 0) or 0)
+    idx_count = int((sample.get("draw", {}).get("args", {}) or {}).get("index_count", 0) or 0)
 
     if overlay_ratio >= 0.85 and idx_count <= 6:
         if diff_ratio < 0.001:
@@ -142,16 +142,38 @@ def classify_sample(sample: dict) -> str:
     return "大范围覆盖"
 
 
+def input_textures(draw_data: dict) -> list:
+    """Every resource any shader stage bound as SRV, deduplicated by rid."""
+
+    seen, items = set(), []
+    for row in draw_data.get("pipeline_state") or []:
+        for entry in (row.get("bind") or {}).get("srv") or []:
+            rid = entry.get("rid")
+            if rid in seen:
+                continue
+            seen.add(rid)
+            items.append(entry)
+    return items
+
+
+def output_targets(draw_data: dict) -> list:
+    """The `om` row's render targets, the diagram's only output list."""
+
+    for row in draw_data.get("pipeline_state") or []:
+        if isinstance(row, dict) and row.get("stage") == "om":
+            return row.get("rt") or []
+    return []
+
+
 def semantic_hint(sample: dict) -> str | None:
     draw = sample.get("draw", {}) or {}
-    counts = draw.get("counts", {}) or {}
-    idx_count = int(counts.get("idx", 0) or 0)
+    args = draw.get("args", {}) or {}
+    idx_count = int(args.get("index_count") or args.get("vertex_count") or 0)
     overlay_ratio = float(sample.get("overlay", {}).get("coverage", 0.0) or 0.0)
     shader = draw.get("shader", {}) or {}
     bind = shader.get("bind", {}) or {}
-    io_info = draw.get("io", {}) or {}
-    state = draw.get("state", {}) or {}
-    inputs = io_info.get("in_tex", []) or []
+    inputs = input_textures(draw)
+    state = {}
     input_rt_count = sum(1 for item in inputs if "render target" in str(item.get("name", "")).lower())
     input_tex2d_count = sum(1 for item in inputs if "2d texture" in str(item.get("name", "")).lower())
     depth_write = bool((state.get("depth") or {}).get("write", False))
@@ -415,9 +437,9 @@ def scan_pass(marker: str, rep_limit: int, max_samples: int, out_dir: Path) -> d
 
     samples: list[dict] = []
     for eid, label in select_sample_eids(pass_packet, max_samples):
-        draw = call_bridge("get_draw_packet", {"eid": eid})
+        draw = call_bridge("inspect_pass", {"eid": eid})
         draw_data = draw.get("data", {}) or {}
-        out_rt = (draw_data.get("io", {}) or {}).get("out_rt", []) or []
+        out_rt = output_targets(draw_data)
         if not out_rt:
             continue
 
