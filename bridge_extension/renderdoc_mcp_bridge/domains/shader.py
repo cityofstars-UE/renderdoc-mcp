@@ -5,7 +5,9 @@ import os
 
 import renderdoc as rd
 
+from .mesh import vertex_inputs
 from .pipeline import ShaderSupportMixin
+from .resource_support import write_text_file
 from .inventory import binding_location
 
 
@@ -79,24 +81,6 @@ class ShaderServiceMixin(ShaderSupportMixin):
             return None
 
         return text
-
-    @staticmethod
-    def _code_window(lines, offset, max_lines):
-        window = lines[offset : offset + max_lines]
-        line_count = len(lines)
-        return {
-            "line_count": line_count,
-            "offset": offset,
-            "line_start": offset + 1 if line_count else 0,
-            "line_end": offset + len(window),
-            "returned": len(window),
-            "truncated": offset + len(window) < line_count,
-            "lines": [
-                {"line": offset + idx + 1, "text": line}
-                for idx, line in enumerate(window)
-            ],
-            "text": "\n".join(window),
-        }
 
     @staticmethod
     def _enum_tail(value):
@@ -878,20 +862,36 @@ class ShaderServiceMixin(ShaderSupportMixin):
                 "outputs": self._signature_items(getattr(refl, "outputSignature", None), "output"),
             }
 
+            data = {
+                "eid": eid,
+                "stage": str(stage_name).lower(),
+                "shader": self._shader_identity(refl, shader, entry),
+                "bind": bind,
+                "bindings": self._collect_shader_bindings(pipe, stage_enum, refl),
+                "cbufs": cbufs,
+                "sig": sig,
+            }
+
+            # Only a vertex shader is fed by the input assembler, so only its
+            # `sig.inputs` can be checked against a layout: the join answers
+            # "declared float4, fed Float3" and which slot/offset supplies it.
+            # Buffers stay in `inspect_mesh` (`GetVBuffers()` is a packed list
+            # whose index is not the slot).
+            if data["stage"] == "vs":
+                try:
+                    # Same name `inspect_pass` reports for its `ia` row.
+                    topo = str(pipe.GetPrimitiveTopology()).split(".")[-1]
+                except Exception:
+                    topo = None
+                data["ia"] = {
+                    "topo": None if topo in (None, "Unknown", "None") else topo,
+                    "attrs": vertex_inputs(pipe),
+                }
+
             result = {
                 "ok": True,
                 "mode": "summary",
-                "data": {
-                    "eid": eid,
-                    "stage": str(stage_name).lower(),
-                    "shader_id": shader_str,
-                    "shader": self._shader_info(refl, shader, entry),
-                    "bind": bind,
-                    "bindings": self._collect_shader_bindings(pipe, stage_enum, refl),
-                    "cbufs": cbufs,
-                    "sig": sig,
-                    "code": self._shader_snippet(controller, pipe, stage_enum, refl),
-                },
+                "data": data,
                 "err": None,
                 "meta": {"cap": "active", "truncated": False},
             }
@@ -1288,7 +1288,7 @@ class ShaderServiceMixin(ShaderSupportMixin):
                 "data": {
                     "eid": eid,
                     "stage": stage_name,
-                    "shader": self._shader_info(refl, shader, pipe.GetShaderEntryPoint(stage_enum)),
+                    "shader": self._shader_identity(refl, shader, pipe.GetShaderEntryPoint(stage_enum)),
                     "encoding": self._enum_tail(getattr(refl, "encoding", None)),
                     "dest": dest,
                     "byte_count": len(raw),
@@ -1307,21 +1307,18 @@ class ShaderServiceMixin(ShaderSupportMixin):
 
         eid = params.get("eid")
         stage_name = params.get("stage")
-        if eid is None or not stage_name:
+        dest = params.get("dest")
+        if eid is None or not stage_name or not dest:
             return {
                 "ok": False,
                 "mode": "summary",
                 "data": None,
-                "err": {"code": "missing_args", "msg": "eid and stage are required"},
+                "err": {"code": "missing_args", "msg": "eid, stage, and dest are required"},
                 "meta": {"cap": "active", "truncated": False},
             }
 
-        offset = max(0, int(params.get("offset", 0) or 0))
-        max_lines = int(params.get("max_lines", 400) or 400)
         file_query = params.get("file")
         file_index = int(params.get("file_index", 0) or 0)
-        if max_lines <= 0:
-            max_lines = 400
 
         eid = int(eid)
         stage_name = str(stage_name).lower()
@@ -1388,14 +1385,15 @@ class ShaderServiceMixin(ShaderSupportMixin):
                 }
                 return
 
-            code = self._code_window(str(selected.get("text", "")).splitlines(), offset, max_lines)
+            written = write_text_file(dest, str(selected.get("text", "") or ""))
             result = {
                 "ok": True,
                 "mode": "summary",
                 "data": {
                     "eid": eid,
                     "stage": stage_name,
-                    "shader": self._shader_info(refl, shader, entry),
+                    "kind": "source",
+                    "shader": self._shader_identity(refl, shader, entry),
                     "debug": debug_summary,
                     "files": [
                         {
@@ -1408,11 +1406,14 @@ class ShaderServiceMixin(ShaderSupportMixin):
                     "file": {
                         "index": int(selected.get("index", 0) or 0),
                         "filename": selected.get("filename"),
-                        **code,
                     },
+                    "dest": written["dest"],
+                    "line_count": written["line_count"],
+                    "byte_count": written["byte_count"],
+                    "sha256": written["sha256"],
                 },
                 "err": None,
-                "meta": {"cap": "active", "truncated": code["truncated"]},
+                "meta": {"cap": "active", "truncated": False},
             }
 
         self.ctx.Replay().BlockInvoke(collect)
@@ -1584,7 +1585,7 @@ class ShaderServiceMixin(ShaderSupportMixin):
                 "data": {
                     "eid": eid,
                     "stage": stage_name,
-                    "shader": self._shader_info(refl, shader, entry),
+                    "shader": self._shader_identity(refl, shader, entry),
                     "cbufs": cbufs,
                 },
                 "err": None,
@@ -1595,26 +1596,30 @@ class ShaderServiceMixin(ShaderSupportMixin):
         return result
 
     def get_shader_code(self, params):
+        """Dump whichever text this shader has - source if debuggable, else disassembly.
+
+        Exactly one file, whichever branch was taken: `kind` says which. Paging
+        is gone on purpose - a shader is thousands of lines and a caller that
+        wants to grep it should have the file, not a window of it.
+        """
+
         if not self.ctx.IsCaptureLoaded():
             return self._no_capture()
 
         eid = params.get("eid")
         stage_name = params.get("stage")
-        if eid is None or not stage_name:
+        dest = params.get("dest")
+        if eid is None or not stage_name or not dest:
             return {
                 "ok": False,
                 "mode": "summary",
                 "data": None,
-                "err": {"code": "missing_args", "msg": "eid and stage are required"},
+                "err": {"code": "missing_args", "msg": "eid, stage, and dest are required"},
                 "meta": {"cap": "active", "truncated": False},
             }
 
-        offset = max(0, int(params.get("offset", 0) or 0))
-        max_lines = int(params.get("max_lines", 400) or 400)
         file_query = params.get("file")
         file_index = int(params.get("file_index", 0) or 0)
-        if max_lines <= 0:
-            max_lines = 400
 
         eid = int(eid)
         stage_name = str(stage_name).lower()
@@ -1660,7 +1665,7 @@ class ShaderServiceMixin(ShaderSupportMixin):
                     debug_summary.get("base_file"),
                 )
                 if selected is not None:
-                    code = self._code_window(str(selected.get("text", "")).splitlines(), offset, max_lines)
+                    written = write_text_file(dest, str(selected.get("text", "") or ""))
                     result = {
                         "ok": True,
                         "mode": "summary",
@@ -1668,7 +1673,7 @@ class ShaderServiceMixin(ShaderSupportMixin):
                             "eid": eid,
                             "stage": stage_name,
                             "kind": "source",
-                            "shader": self._shader_info(refl, shader, entry),
+                            "shader": self._shader_identity(refl, shader, entry),
                             "debug": debug_summary,
                             "files": [
                                 {
@@ -1682,10 +1687,13 @@ class ShaderServiceMixin(ShaderSupportMixin):
                                 "index": int(selected.get("index", 0) or 0),
                                 "filename": selected.get("filename"),
                             },
-                            "code": code,
+                            "dest": written["dest"],
+                            "line_count": written["line_count"],
+                            "byte_count": written["byte_count"],
+                            "sha256": written["sha256"],
                         },
                         "err": None,
-                        "meta": {"cap": "active", "truncated": code["truncated"]},
+                        "meta": {"cap": "active", "truncated": False},
                     }
                     return
 
@@ -1700,7 +1708,7 @@ class ShaderServiceMixin(ShaderSupportMixin):
                 }
                 return
 
-            code = self._code_window(disasm.get("text", "").splitlines(), offset, max_lines)
+            written = write_text_file(dest, str(disasm.get("text") or ""))
             result = {
                 "ok": True,
                 "mode": "summary",
@@ -1708,13 +1716,16 @@ class ShaderServiceMixin(ShaderSupportMixin):
                     "eid": eid,
                     "stage": stage_name,
                     "kind": "disasm",
-                    "shader": self._shader_info(refl, shader, entry),
+                    "shader": self._shader_identity(refl, shader, entry),
                     "debug": debug_summary,
                     "target": disasm.get("target"),
-                    "code": code,
+                    "dest": written["dest"],
+                    "line_count": written["line_count"],
+                    "byte_count": written["byte_count"],
+                    "sha256": written["sha256"],
                 },
                 "err": None,
-                "meta": {"cap": "active", "truncated": code["truncated"]},
+                "meta": {"cap": "active", "truncated": False},
             }
 
         self.ctx.Replay().BlockInvoke(collect)
@@ -1726,19 +1737,15 @@ class ShaderServiceMixin(ShaderSupportMixin):
 
         eid = params.get("eid")
         stage_name = params.get("stage")
-        if eid is None or not stage_name:
+        dest = params.get("dest")
+        if eid is None or not stage_name or not dest:
             return {
                 "ok": False,
                 "mode": "summary",
                 "data": None,
-                "err": {"code": "missing_args", "msg": "eid and stage are required"},
+                "err": {"code": "missing_args", "msg": "eid, stage, and dest are required"},
                 "meta": {"cap": "active", "truncated": False},
             }
-
-        offset = max(0, int(params.get("offset", 0) or 0))
-        max_lines = int(params.get("max_lines", 400) or 400)
-        if max_lines <= 0:
-            max_lines = 400
 
         eid = int(eid)
         stage_name = str(stage_name).lower()
@@ -1783,32 +1790,32 @@ class ShaderServiceMixin(ShaderSupportMixin):
                 }
                 return
 
-            all_lines = disasm.get("text", "").splitlines()
-            window = all_lines[offset : offset + max_lines]
-            line_count = int(disasm.get("line_count", len(all_lines)) or 0)
+            text = str(disasm.get("text") or "")
+            if not text.strip():
+                result = {
+                    "ok": False,
+                    "mode": "summary",
+                    "data": None,
+                    "err": {"code": "empty_disassembly", "msg": "Disassembly came back empty"},
+                    "meta": {"cap": "active", "truncated": False},
+                }
+                return
 
+            written = write_text_file(dest, text)
+            data = {
+                "eid": eid,
+                "stage": stage_name,
+                "kind": "disasm",
+                "shader": self._shader_identity(refl, shader, entry),
+                "target": disasm.get("target"),
+            }
+            data.update(written)
             result = {
                 "ok": True,
                 "mode": "summary",
-                "data": {
-                    "eid": eid,
-                    "stage": stage_name,
-                    "shader": self._shader_info(refl, shader, entry),
-                    "target": disasm.get("target"),
-                    "line_count": line_count,
-                    "offset": offset,
-                    "line_start": offset + 1 if line_count else 0,
-                    "line_end": offset + len(window),
-                    "returned": len(window),
-                    "truncated": offset + len(window) < line_count,
-                    "lines": [
-                        {"line": offset + idx + 1, "text": line}
-                        for idx, line in enumerate(window)
-                    ],
-                    "text": "\n".join(window),
-                },
+                "data": data,
                 "err": None,
-                "meta": {"cap": "active", "truncated": offset + len(window) < line_count},
+                "meta": {"cap": "active", "truncated": False},
             }
 
         self.ctx.Replay().BlockInvoke(collect)

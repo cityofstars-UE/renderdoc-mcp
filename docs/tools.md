@@ -16,8 +16,10 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 - Export tools take an explicit `dest` on the machine running RenderDoc. Existing targets are
   refused unless `overwrite=true`; `dest="PNG" | "DDS" | "HDR"` is the legacy form that picks
   a generated filename.
-- Text paging uses `offset` + `max_lines` and reports `line_start`, `line_end`, `returned`,
-  `truncated`.
+- Shader text never returns inline: `get_shader_disasm` / `get_shader_source` / `get_shader_code`
+  require `dest` and report `line_count`, `byte_count`, `sha256`.
+- `inspect_shader` carries no shader text at all; it is metadata, and a `vs` additionally gets
+  `ia` (topology plus the input layout, joined against `sig.inputs` by name).
 - Responses are compact. Every tool returns the envelope in [contracts.md](contracts.md);
   payloads stay summaries, with files used for bulk data.
 
@@ -35,12 +37,12 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 | `CaptureInventoryServiceMixin` | 2 | [domains/inventory.py:74](../bridge_extension/renderdoc_mcp_bridge/domains/inventory.py#L74) |
 | `EventSearchMixin` | 2 | [domains/search.py:7](../bridge_extension/renderdoc_mcp_bridge/domains/search.py#L7) |
 | `ExportServiceMixin` | 4 | [domains/export.py:10](../bridge_extension/renderdoc_mcp_bridge/domains/export.py#L10) |
-| `MeshServiceMixin` | 2 | [domains/mesh.py:15](../bridge_extension/renderdoc_mcp_bridge/domains/mesh.py#L15) |
+| `MeshServiceMixin` | 2 | [domains/mesh.py:409](../bridge_extension/renderdoc_mcp_bridge/domains/mesh.py#L409) |
 | `PacketServiceMixin` | 3 | [domains/packets.py:6](../bridge_extension/renderdoc_mcp_bridge/domains/packets.py#L6) |
-| `PipelineStateServiceMixin` | 1 | [domains/pipeline.py:147](../bridge_extension/renderdoc_mcp_bridge/domains/pipeline.py#L147) |
+| `PipelineStateServiceMixin` | 1 | [domains/pipeline.py:170](../bridge_extension/renderdoc_mcp_bridge/domains/pipeline.py#L170) |
 | `PostVSExportServiceMixin` | 1 | [domains/postvs.py:20](../bridge_extension/renderdoc_mcp_bridge/domains/postvs.py#L20) |
 | `ShaderDebugServiceMixin` | 1 | [domains/shader_debug.py:19](../bridge_extension/renderdoc_mcp_bridge/domains/shader_debug.py#L19) |
-| `ShaderServiceMixin` | 9 | [domains/shader.py:12](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L12) |
+| `ShaderServiceMixin` | 9 | [domains/shader.py:14](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L14) |
 | `SkillServiceMixin` | 2 | [domains/skills.py:26](../bridge_extension/renderdoc_mcp_bridge/domains/skills.py#L26) |
 | `TextureServiceMixin` | 1 | [domains/texture.py:6](../bridge_extension/renderdoc_mcp_bridge/domains/texture.py#L6) |
 | Composite (no mixin) | 6 | server-side orchestration |
@@ -189,7 +191,7 @@ Implemented in [domains/inventory.py:74](../bridge_extension/renderdoc_mcp_bridg
 #### export_capture_inventory
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1273](../src/renderdoc_mcp/server/runtime.py#L1273) -> [_export_capture_inventory](../src/renderdoc_mcp/server/runtime.py#L447)
+- **Server**: [runtime.py:1267](../src/renderdoc_mcp/server/runtime.py#L1267) -> [_export_capture_inventory](../src/renderdoc_mcp/server/runtime.py#L447)
 - **Bridge**: [request_handler.py:79](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L79) -> [domains/inventory.py:114](../bridge_extension/renderdoc_mcp_bridge/domains/inventory.py#L114)
 - **Mixin**: `CaptureInventoryServiceMixin`
 - **Params**: `dest: str`, `mode: str = 'resources'`, `after_eid: int = 0`, `limit: int = 64`, `overwrite: bool = False`, `window_id: str | None = None`
@@ -199,7 +201,7 @@ Implemented in [domains/inventory.py:74](../bridge_extension/renderdoc_mcp_bridg
 #### export_pixel_history
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1287](../src/renderdoc_mcp/server/runtime.py#L1287) -> [_export_pixel_history](../src/renderdoc_mcp/server/runtime.py#L451)
+- **Server**: [runtime.py:1281](../src/renderdoc_mcp/server/runtime.py#L1281) -> [_export_pixel_history](../src/renderdoc_mcp/server/runtime.py#L451)
 - **Bridge**: [request_handler.py:80](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L80) -> [domains/inventory.py:75](../bridge_extension/renderdoc_mcp_bridge/domains/inventory.py#L75)
 - **Mixin**: `CaptureInventoryServiceMixin`
 - **Params**: `rid: str`, `x: int`, `y: int`, `dest: str`, `eid_min: int = 0`, `eid_max: int = 4294967295`, `overwrite: bool = False`, `window_id: str | None = None`
@@ -275,13 +277,13 @@ Implemented in [domains/export.py:10](../bridge_extension/renderdoc_mcp_bridge/d
 
 ### MeshServiceMixin
 
-Implemented in [domains/mesh.py:15](../bridge_extension/renderdoc_mcp_bridge/domains/mesh.py#L15).
+Implemented in [domains/mesh.py:409](../bridge_extension/renderdoc_mcp_bridge/domains/mesh.py#L409).
 
 #### export_mesh
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1250](../src/renderdoc_mcp/server/runtime.py#L1250) -> [_export_mesh](../src/renderdoc_mcp/server/runtime.py#L439)
-- **Bridge**: [request_handler.py:77](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L77) -> [domains/mesh.py:460](../bridge_extension/renderdoc_mcp_bridge/domains/mesh.py#L460)
+- **Server**: [runtime.py:1244](../src/renderdoc_mcp/server/runtime.py#L1244) -> [_export_mesh](../src/renderdoc_mcp/server/runtime.py#L439)
+- **Bridge**: [request_handler.py:77](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L77) -> [domains/mesh.py:833](../bridge_extension/renderdoc_mcp_bridge/domains/mesh.py#L833)
 - **Mixin**: `MeshServiceMixin`
 - **Params**: `eid: int`, `dest: str`, `overwrite: bool = False`, `window_id: str | None = None`
 - **Returns**: OBJ `path`, `topology`, `indexed`, `vertices`/`indices`/`triangles`, `instances`, `attributes`, `warnings`.
@@ -290,8 +292,8 @@ Implemented in [domains/mesh.py:15](../bridge_extension/renderdoc_mcp_bridge/dom
 #### inspect_mesh
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1237](../src/renderdoc_mcp/server/runtime.py#L1237) -> [_inspect_mesh](../src/renderdoc_mcp/server/runtime.py#L435)
-- **Bridge**: [request_handler.py:76](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L76) -> [domains/mesh.py:31](../bridge_extension/renderdoc_mcp_bridge/domains/mesh.py#L31)
+- **Server**: [runtime.py:1231](../src/renderdoc_mcp/server/runtime.py#L1231) -> [_inspect_mesh](../src/renderdoc_mcp/server/runtime.py#L435)
+- **Bridge**: [request_handler.py:76](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L76) -> [domains/mesh.py:425](../bridge_extension/renderdoc_mcp_bridge/domains/mesh.py#L425)
 - **Mixin**: `MeshServiceMixin`
 - **Params**: `eid: int`, `window_id: str | None = None`
 - **Returns**: `topo`, `idx`, `inst`, `attrs[]`, `vbs[]`, `ib`, `postvs`.
@@ -304,7 +306,7 @@ Implemented in [domains/packets.py:6](../bridge_extension/renderdoc_mcp_bridge/d
 #### get_frame_packet
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1300](../src/renderdoc_mcp/server/runtime.py#L1300) -> [_get_frame_packet](../src/renderdoc_mcp/server/runtime.py#L459)
+- **Server**: [runtime.py:1294](../src/renderdoc_mcp/server/runtime.py#L1294) -> [_get_frame_packet](../src/renderdoc_mcp/server/runtime.py#L459)
 - **Bridge**: [request_handler.py:54](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L54) -> [domains/packets.py:51](../bridge_extension/renderdoc_mcp_bridge/domains/packets.py#L51)
 - **Mixin**: `PacketServiceMixin`
 - **Params**: `limit: int = 20`, `include_hints: bool = False`, `sidecar: str | None = None`, `pass_contains: str | None = None`, `draw_contains: str | None = None`, `only_writes_to_resource: str | None = None`, `only_reads_resource: str | None = None`, `exclude_editor_only: bool = False`, `window_id: str | None = None`
@@ -314,7 +316,7 @@ Implemented in [domains/packets.py:6](../bridge_extension/renderdoc_mcp_bridge/d
 #### get_pass_packet
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1327](../src/renderdoc_mcp/server/runtime.py#L1327) -> [_get_pass_packet](../src/renderdoc_mcp/server/runtime.py#L482)
+- **Server**: [runtime.py:1321](../src/renderdoc_mcp/server/runtime.py#L1321) -> [_get_pass_packet](../src/renderdoc_mcp/server/runtime.py#L482)
 - **Bridge**: [request_handler.py:55](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L55) -> [domains/packets.py:74](../bridge_extension/renderdoc_mcp_bridge/domains/packets.py#L74)
 - **Mixin**: `PacketServiceMixin`
 - **Params**: `marker: str | None = None`, `eid: int | None = None`, `limit: int = 8`, `include_hints: bool = False`, `sidecar: str | None = None`, `window_id: str | None = None`
@@ -324,7 +326,7 @@ Implemented in [domains/packets.py:6](../bridge_extension/renderdoc_mcp_bridge/d
 #### inspect_pass
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1348](../src/renderdoc_mcp/server/runtime.py#L1348) -> [_inspect_pass](../src/renderdoc_mcp/server/runtime.py#L505)
+- **Server**: [runtime.py:1342](../src/renderdoc_mcp/server/runtime.py#L1342) -> [_inspect_pass](../src/renderdoc_mcp/server/runtime.py#L505)
 - **Bridge**: [request_handler.py:56](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L56) -> [domains/packets.py:129](../bridge_extension/renderdoc_mcp_bridge/domains/packets.py#L129)
 - **Mixin**: `PacketServiceMixin`
 - **Params**: `eid: int`, `include_hints: bool = False`, `sidecar: str | None = None`, `window_id: str | None = None`
@@ -333,13 +335,13 @@ Implemented in [domains/packets.py:6](../bridge_extension/renderdoc_mcp_bridge/d
 
 ### PipelineStateServiceMixin
 
-Implemented in [domains/pipeline.py:147](../bridge_extension/renderdoc_mcp_bridge/domains/pipeline.py#L147).
+Implemented in [domains/pipeline.py:170](../bridge_extension/renderdoc_mcp_bridge/domains/pipeline.py#L170).
 
 #### inspect_pipeline_state
 
 - **Shape**: `direct`
 - **Server**: [runtime.py:926](../src/renderdoc_mcp/server/runtime.py#L926) -> [_inspect_pipeline_state](../src/renderdoc_mcp/server/runtime.py#L387)
-- **Bridge**: [request_handler.py:64](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L64) -> [domains/pipeline.py:565](../bridge_extension/renderdoc_mcp_bridge/domains/pipeline.py#L565)
+- **Bridge**: [request_handler.py:64](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L64) -> [domains/pipeline.py:588](../bridge_extension/renderdoc_mcp_bridge/domains/pipeline.py#L588)
 - **Mixin**: `PipelineStateServiceMixin`
 - **Params**: `eid: int`, `window_id: str | None = None`
 - **Returns**: `eid`, `api`, `ia.topo`, `sh`, `res` counts.
@@ -351,7 +353,7 @@ Implemented in [domains/postvs.py:20](../bridge_extension/renderdoc_mcp_bridge/d
 #### export_postvs
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1267](../src/renderdoc_mcp/server/runtime.py#L1267) -> [_export_postvs](../src/renderdoc_mcp/server/runtime.py#L443)
+- **Server**: [runtime.py:1261](../src/renderdoc_mcp/server/runtime.py#L1261) -> [_export_postvs](../src/renderdoc_mcp/server/runtime.py#L443)
 - **Bridge**: [request_handler.py:78](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L78) -> [domains/postvs.py:21](../bridge_extension/renderdoc_mcp_bridge/domains/postvs.py#L21)
 - **Mixin**: `PostVSExportServiceMixin`
 - **Params**: `eid: int`, `dest: str`, `first_instance: int = 0`, `instance_count: int = 1`, `view: int = 0`, `max_bytes: int = 536870912`, `window_id: str | None = None`
@@ -365,7 +367,7 @@ Implemented in [domains/shader_debug.py:19](../bridge_extension/renderdoc_mcp_br
 #### export_shader_debug_trace
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1294](../src/renderdoc_mcp/server/runtime.py#L1294) -> [_export_shader_debug_trace](../src/renderdoc_mcp/server/runtime.py#L455)
+- **Server**: [runtime.py:1288](../src/renderdoc_mcp/server/runtime.py#L1288) -> [_export_shader_debug_trace](../src/renderdoc_mcp/server/runtime.py#L455)
 - **Bridge**: [request_handler.py:81](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L81) -> [domains/shader_debug.py:20](../bridge_extension/renderdoc_mcp_bridge/domains/shader_debug.py#L20)
 - **Mixin**: `ShaderDebugServiceMixin`
 - **Params**: `eid: int`, `x: int`, `y: int`, `dest: str`, `max_steps: int = 100000`, `overwrite: bool = False`, `window_id: str | None = None`
@@ -374,7 +376,7 @@ Implemented in [domains/shader_debug.py:19](../bridge_extension/renderdoc_mcp_br
 
 ### ShaderServiceMixin
 
-Implemented in [domains/shader.py:12](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L12).
+Implemented in [domains/shader.py:14](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L14).
 
 #### apply_shader_edit
 
@@ -399,32 +401,32 @@ Implemented in [domains/shader.py:12](../bridge_extension/renderdoc_mcp_bridge/d
 #### get_shader_code
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1193](../src/renderdoc_mcp/server/runtime.py#L1193) -> [_get_shader_code](../src/renderdoc_mcp/server/runtime.py#L427)
-- **Bridge**: [request_handler.py:74](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L74) -> [domains/shader.py:1597](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L1597)
+- **Server**: [runtime.py:1189](../src/renderdoc_mcp/server/runtime.py#L1189) -> [_get_shader_code](../src/renderdoc_mcp/server/runtime.py#L427)
+- **Bridge**: [request_handler.py:74](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L74) -> [domains/shader.py:1598](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L1598)
 - **Mixin**: `ShaderServiceMixin`
-- **Params**: `eid: int`, `stage: str`, `file: str | None = None`, `file_index: int = 0`, `offset: int = 0`, `max_lines: int = 400`, `window_id: str | None = None`
-- **Returns**: `kind` (`source`/`disasm`) plus the matching payload.
-- **Notes**: Source first, disassembly fallback, so callers do not need to know which is available.
+- **Params**: `eid: int`, `stage: str`, `dest: str`, `file: str | None = None`, `file_index: int = 0`, `window_id: str | None = None`
+- **Returns**: `kind` (`source`/`disasm`), `shader`, `dest`, `line_count`, `byte_count`, `sha256`.
+- **Notes**: Source first, disassembly fallback, so callers do not need to know which is available; `kind` says which was written.
 
 #### get_shader_disasm
 
 - **Shape**: `direct`
 - **Server**: [runtime.py:1151](../src/renderdoc_mcp/server/runtime.py#L1151) -> [_get_shader_disasm](../src/renderdoc_mcp/server/runtime.py#L419)
-- **Bridge**: [request_handler.py:72](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L72) -> [domains/shader.py:1723](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L1723)
+- **Bridge**: [request_handler.py:72](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L72) -> [domains/shader.py:1734](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L1734)
 - **Mixin**: `ShaderServiceMixin`
-- **Params**: `eid: int`, `stage: str`, `offset: int = 0`, `max_lines: int = 400`, `window_id: str | None = None`
-- **Returns**: `target`, `line_count`, paged `lines[]`, `text`.
-- **Notes**: Paged: one call is not guaranteed to contain the decisive range.
+- **Params**: `eid: int`, `stage: str`, `dest: str`, `window_id: str | None = None`
+- **Returns**: `shader`, `target`, `dest`, `line_count`, `byte_count`, `sha256`.
+- **Notes**: File only - never inline text. Read or grep the returned `dest`; `sha256` makes a dump reproducible across runs.
 
 #### get_shader_source
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1170](../src/renderdoc_mcp/server/runtime.py#L1170) -> [_get_shader_source](../src/renderdoc_mcp/server/runtime.py#L423)
+- **Server**: [runtime.py:1168](../src/renderdoc_mcp/server/runtime.py#L1168) -> [_get_shader_source](../src/renderdoc_mcp/server/runtime.py#L423)
 - **Bridge**: [request_handler.py:73](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L73) -> [domains/shader.py:1304](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L1304)
 - **Mixin**: `ShaderServiceMixin`
-- **Params**: `eid: int`, `stage: str`, `file: str | None = None`, `file_index: int = 0`, `offset: int = 0`, `max_lines: int = 400`, `window_id: str | None = None`
-- **Returns**: `debug` block, `files[]`, one paged `file`.
-- **Notes**: Needs captured source/debug info; otherwise use `get_shader_code`.
+- **Params**: `eid: int`, `stage: str`, `dest: str`, `file: str | None = None`, `file_index: int = 0`, `window_id: str | None = None`
+- **Returns**: `debug` block, `files[]`, the dumped `file`, `dest`, `line_count`, `byte_count`, `sha256`.
+- **Notes**: Needs captured source/debug info; otherwise use `get_shader_code`. With several files, `file`/`file_index` picks one, and `files[]` says which exist.
 
 #### get_target_shader_encodings
 
@@ -439,7 +441,7 @@ Implemented in [domains/shader.py:12](../bridge_extension/renderdoc_mcp_bridge/d
 
 - **Shape**: `direct`
 - **Server**: [runtime.py:1109](../src/renderdoc_mcp/server/runtime.py#L1109) -> [_inspect_cbuffer_values](../src/renderdoc_mcp/server/runtime.py#L411)
-- **Bridge**: [request_handler.py:70](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L70) -> [domains/shader.py:1421](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L1421)
+- **Bridge**: [request_handler.py:70](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L70) -> [domains/shader.py:1422](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L1422)
 - **Mixin**: `ShaderServiceMixin`
 - **Params**: `eid: int`, `stage: str`, `slot: int | None = None`, `raw: bool = False`, `window_id: str | None = None`
 - **Returns**: `cbufs[]` with `slot`, `block_index`, `name`, `bound`, decoded `variables[]`.
@@ -449,11 +451,11 @@ Implemented in [domains/shader.py:12](../bridge_extension/renderdoc_mcp_bridge/d
 
 - **Shape**: `direct`
 - **Server**: [runtime.py:1020](../src/renderdoc_mcp/server/runtime.py#L1020) -> [_inspect_shader](../src/renderdoc_mcp/server/runtime.py#L391)
-- **Bridge**: [request_handler.py:65](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L65) -> [domains/shader.py:813](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L813)
+- **Bridge**: [request_handler.py:65](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L65) -> [domains/shader.py:797](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L797)
 - **Mixin**: `ShaderServiceMixin`
 - **Params**: `eid: int`, `stage: str`, `window_id: str | None = None`
-- **Returns**: `shader`, `bind`, `sig`, `cbufs[]`, debug/source availability.
-- **Notes**: `bind` is stage-local, `cbufs.variables` is a preview, and `sig` maps the stage interface before disassembly work.
+- **Returns**: `shader: {sid, source, entry}`, `bind`, `bindings`, `sig`, `cbufs[]`; `ia: {topo, attrs[]}` for a vertex shader only.
+- **Notes**: `bind` is stage-local, `cbufs.variables` is a preview, and `sig` maps the stage interface before disassembly work. `shader.source` is `debugInfo.entrySourceName` and is `null` when the capture has no debug info - it is not a copy of `entry`. For `vs`, `ia.attrs` is the same layout `inspect_mesh.attrs` reports (slots are sparse and authoritative); join it with `sig.inputs` by name to catch a declared `float4` fed by `Float3`.
 
 #### revert_shader_edit
 
@@ -494,7 +496,7 @@ Implemented in [domains/texture.py:6](../bridge_extension/renderdoc_mcp_bridge/d
 #### inspect_texture_usage
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1216](../src/renderdoc_mcp/server/runtime.py#L1216) -> [_inspect_texture_usage](../src/renderdoc_mcp/server/runtime.py#L431)
+- **Server**: [runtime.py:1210](../src/renderdoc_mcp/server/runtime.py#L1210) -> [_inspect_texture_usage](../src/renderdoc_mcp/server/runtime.py#L431)
 - **Bridge**: [request_handler.py:75](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L75) -> [domains/texture.py:7](../bridge_extension/renderdoc_mcp_bridge/domains/texture.py#L7)
 - **Mixin**: `TextureServiceMixin`
 - **Params**: `rid: str | None = None`, `name: str | None = None`, `limit: int = 10`, `eid_min: int | None = None`, `eid_max: int | None = None`, `window_id: str | None = None`

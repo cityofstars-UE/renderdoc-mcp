@@ -27,7 +27,11 @@ V1_SUMMARY_TOOLS: tuple[ToolSpec, ...] = (
         True,
         "Return compact read/write usage for a texture.",
     ),
-    ToolSpec("inspect_shader", True, "Return compact shader bindings and constants info."),
+    ToolSpec(
+        "inspect_shader",
+        True,
+        "Return one stage's shader id, source/entry, bindings, constants and signature; a vertex shader also gets ia.",
+    ),
     ToolSpec(
         "inspect_cbuffer_values",
         True,
@@ -38,9 +42,9 @@ V1_SUMMARY_TOOLS: tuple[ToolSpec, ...] = (
         True,
         "Read and decode bytes from a live buffer resource.",
     ),
-    ToolSpec("get_shader_disasm", True, "Return shader disassembly text with pagination support."),
-    ToolSpec("get_shader_source", True, "Return shader source/debug text when source symbols are available."),
-    ToolSpec("get_shader_code", True, "Return shader source when available, otherwise fall back to disassembly."),
+    ToolSpec("get_shader_disasm", True, "Write shader disassembly to dest; return path, line/byte counts and sha256."),
+    ToolSpec("get_shader_source", True, "Write the shader's debug source file to dest and report its identity."),
+    ToolSpec("get_shader_code", True, "Write source when available, else disassembly, to dest; kind says which."),
     ToolSpec("inspect_mesh", True, "Return compact mesh inspection data."),
 )
 
@@ -135,7 +139,7 @@ LIVE_BRIDGE_TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         "inspect_shader",
         True,
-        "Return a compact shader summary for one stage at one event from the live capture.",
+        "Return one stage's shader at one event: id, entry source name and entry point, binding list, constant buffers and input/output signature. A vertex shader additionally gets `ia` - the input assembler topology and the vertex layout - so the declared inputs can be checked against what actually feeds them. Shader text is not included; dump it with get_shader_code.",
     ),
     ToolSpec(
         "get_target_shader_encodings",
@@ -180,17 +184,17 @@ LIVE_BRIDGE_TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         "get_shader_disasm",
         True,
-        "Return shader disassembly text from the live capture with pagination support.",
+        "Write one stage's disassembly at one event to dest and return dest, line_count, byte_count and sha256. Text is never returned inline: a shader is thousands of lines, so paging it costs round-trips a file does not.",
     ),
     ToolSpec(
         "get_shader_source",
         True,
-        "Return shader source text from the live capture when debug/source information is available.",
+        "Write the shader's debug source file to dest and return which file it was plus dest, line_count, byte_count and sha256. Pick among several files with file/file_index; errors as shader_source_unavailable when the capture has no debug info.",
     ),
     ToolSpec(
         "get_shader_code",
         True,
-        "Return shader source text when available, otherwise return disassembly from the live capture.",
+        "Write shader source to dest when the capture has debug info, otherwise its disassembly; `kind` is `source` or `disasm`. One file per call, and the response carries only its identity.",
     ),
     ToolSpec(
         "inspect_mesh",

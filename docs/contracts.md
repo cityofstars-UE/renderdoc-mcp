@@ -96,8 +96,9 @@ referenced by id, not re-sent.
 ## Limits and paging
 
 - List default: 50 items (`limit`), with `count`, `items`, `truncated`.
-- Disassembly/source: `offset` + `max_lines` (default 400), reported as `line_start`, `line_end`,
-  `returned`, `truncated`. Paged windows are not guaranteed to contain every decisive line.
+- Shader text does not page: `get_shader_disasm`, `get_shader_source` and `get_shader_code` take a
+  required `dest` and return `dest`, `line_count`, `byte_count`, `sha256`. Read or grep the file;
+  a window of a shader is exactly the "maybe the decisive line is elsewhere" problem.
 - `read_buffer` caps interactive reads; `export_buffer` has no such cap and streams to a file.
 - `export_capture_inventory(mode="pipelines")` is paged by `after_eid` + `limit` (default 64
   events).

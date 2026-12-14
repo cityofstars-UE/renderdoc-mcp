@@ -1151,8 +1151,7 @@ def maybe_create_fastmcp() -> Any | None:
     def get_shader_disasm(
         eid: int,
         stage: str,
-        offset: int = 0,
-        max_lines: int = 400,
+        dest: str,
         window_id: str | None = None,
     ) -> Any:
         return live.require(
@@ -1160,8 +1159,7 @@ def maybe_create_fastmcp() -> Any | None:
             {
                 "eid": eid,
                 "stage": stage,
-                "offset": offset,
-                "max_lines": max_lines,
+                "dest": dest,
                 "window_id": window_id,
             },
         )
@@ -1170,10 +1168,9 @@ def maybe_create_fastmcp() -> Any | None:
     def get_shader_source(
         eid: int,
         stage: str,
+        dest: str,
         file: str | None = None,
         file_index: int = 0,
-        offset: int = 0,
-        max_lines: int = 400,
         window_id: str | None = None,
     ) -> Any:
         return live.require(
@@ -1181,10 +1178,9 @@ def maybe_create_fastmcp() -> Any | None:
             {
                 "eid": eid,
                 "stage": stage,
+                "dest": dest,
                 "file": file,
                 "file_index": file_index,
-                "offset": offset,
-                "max_lines": max_lines,
                 "window_id": window_id,
             },
         )
@@ -1193,10 +1189,9 @@ def maybe_create_fastmcp() -> Any | None:
     def get_shader_code(
         eid: int,
         stage: str,
+        dest: str,
         file: str | None = None,
         file_index: int = 0,
-        offset: int = 0,
-        max_lines: int = 400,
         window_id: str | None = None,
     ) -> Any:
         return live.require(
@@ -1204,10 +1199,9 @@ def maybe_create_fastmcp() -> Any | None:
             {
                 "eid": eid,
                 "stage": stage,
+                "dest": dest,
                 "file": file,
                 "file_index": file_index,
-                "offset": offset,
-                "max_lines": max_lines,
                 "window_id": window_id,
             },
         )

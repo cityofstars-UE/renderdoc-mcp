@@ -49,6 +49,41 @@ class ShaderSupportMixin:
         return None
 
     @staticmethod
+    def _entry_source_name(reflection):
+        """The entry source file name from debug info, or `None`.
+
+        Strictly `debugInfo.entrySourceName`. The looser reader below falls back
+        to `reflection.entryPoint`, which is the entry *function* - on a shader
+        without debug info that makes `source` a copy of `entry`, two keys with
+        one value and no way to tell "no source name" from "the name is main".
+        A dump has to keep those apart, so it uses this one.
+        """
+
+        try:
+            if reflection and reflection.debugInfo.entrySourceName:
+                return str(reflection.debugInfo.entrySourceName)
+        except Exception:
+            pass
+        return None
+
+    def _shader_identity(self, reflection, shader_id, entry=None):
+        """What identifies a shader for a dump: id, source name, entry point.
+
+        `name`/`resource_name` are deliberately absent. Both held
+        ``Shader {ea5593be}`` - the same unreadable hash twice - while the debug
+        source name, the only human-meaningful label, was folded into `name`
+        with a fallback chain. The id is already unique, so the hash adds
+        nothing; `source` is `null` when the capture carries no debug info
+        rather than being papered over.
+        """
+
+        return {
+            "sid": self._rid_number(shader_id),
+            "source": self._entry_source_name(reflection),
+            "entry": entry,
+        }
+
+    @staticmethod
     def _shader_source_name(reflection):
         try:
             if reflection:
@@ -86,18 +121,6 @@ class ShaderSupportMixin:
             return len(fn())
         except Exception:
             return 0
-
-    def _shader_snippet(self, controller, pipe, stage_enum, reflection):
-        disasm = self._shader_disasm(controller, pipe, stage_enum, reflection)
-        if not disasm.get("text"):
-            return disasm
-        lines = disasm["text"].splitlines()
-        return {
-            "target": disasm.get("target"),
-            "text": "\n".join(lines[:24]),
-            "truncated": disasm.get("line_count", len(lines)) > 24,
-            "error": disasm.get("error"),
-        }
 
     def _shader_disasm(self, controller, pipe, stage_enum, reflection):
         try:

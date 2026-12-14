@@ -1,6 +1,34 @@
 """Shared resource and hierarchy helpers for live bridge services."""
 
+import hashlib
+import os
+
 from .inventory import binding_location
+
+
+def write_text_file(dest, text):
+    """Write text to `dest` and report its identity, never the text itself.
+
+    A shader is thousands of lines, so returning it inline either truncates it
+    or costs a dozen round-trips to page. Everything text-shaped lands in a file
+    and the caller reads or greps it with the ordinary file tools; the response
+    only has to say which file and how big, which is also what makes a dump
+    reproducible (`sha256`).
+    """
+
+    path = os.path.abspath(str(dest))
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    raw = text.encode("utf-8")
+    with open(path, "wb") as handle:
+        handle.write(raw)
+    return {
+        "dest": path,
+        "line_count": len(text.splitlines()),
+        "byte_count": len(raw),
+        "sha256": hashlib.sha256(raw).hexdigest(),
+    }
 
 
 class ResourceSupportMixin:

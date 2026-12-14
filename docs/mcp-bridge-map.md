@@ -61,12 +61,12 @@ Requires a frontend with a capture open.
 | [export_shader_debug_trace](tools.md#export_shader_debug_trace) | Export complete pixel shader debugger states with exact value bits and disassembly. |
 | [apply_shader_edit](tools.md#apply_shader_edit) | Compile source and replace the live shader bound at one event/stage for replay validation. |
 | [export_shader_raw_bytes](tools.md#export_shader_raw_bytes) | Export the raw shader bytecode bound at one event/stage to a local file. |
-| [get_shader_code](tools.md#get_shader_code) | Return shader source text when available, otherwise return disassembly from the live capture. |
-| [get_shader_disasm](tools.md#get_shader_disasm) | Return shader disassembly text from the live capture with pagination support. |
-| [get_shader_source](tools.md#get_shader_source) | Return shader source text from the live capture when debug/source information is available. |
+| [get_shader_code](tools.md#get_shader_code) | Write shader source to dest when the capture has debug info, otherwise its disassembly; `kind` is `source` or `disasm`. One file per call, and the response carries only its identity. |
+| [get_shader_disasm](tools.md#get_shader_disasm) | Write one stage's disassembly at one event to dest and return dest, line_count, byte_count and sha256. Text is never returned inline: a shader is thousands of lines, so paging it costs round-trips a file does not. |
+| [get_shader_source](tools.md#get_shader_source) | Write the shader's debug source file to dest and return which file it was plus dest, line_count, byte_count and sha256. Pick among several files with file/file_index; errors as shader_source_unavailable when the capture has no debug info. |
 | [get_target_shader_encodings](tools.md#get_target_shader_encodings) | Return shader source encodings accepted for live replacement in the active capture API. |
 | [inspect_cbuffer_values](tools.md#inspect_cbuffer_values) | Return cbuffer binding ranges and actual variable values for one stage/event. |
-| [inspect_shader](tools.md#inspect_shader) | Return a compact shader summary for one stage at one event from the live capture. |
+| [inspect_shader](tools.md#inspect_shader) | Return one stage's shader at one event: id, entry source name and entry point, binding list, constant buffers and input/output signature. A vertex shader additionally gets `ia` - the input assembler topology and the vertex layout - so the declared inputs can be checked against what actually feeds them. Shader text is not included; dump it with get_shader_code. |
 | [revert_shader_edit](tools.md#revert_shader_edit) | Remove a shader replacement previously applied through apply_shader_edit. |
 | [get_skill](tools.md#get_skill) | Return one skill's instructions, with relative links resolved to absolute paths so referenced files can be opened. Pass a key from list_skills. |
 | [list_skills](tools.md#list_skills) | List the skills that ship with this server: key, name, and one line saying when to load it. Load one with get_skill before working in its area; skills carry the working rules the tools do not. |
