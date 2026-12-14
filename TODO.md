@@ -485,3 +485,9 @@ after：
 同一轮也修掉了 `inspect_pipeline_state` 在 D3D12 上恒返回 `ia: {}` 的老问题（同一个 `GetIAState()` 原因，改走 `GetPrimitiveTopology()`）；实测 eid 3120 现在给出 `{"topo": "TriangleList"}`，`inspect_pass` 的 `ia` 行同值。
 
 **暂不处理（2026-12-14 决定）**：`.claude/skills/renderdoc-analysis/` 这套旧分析脚本仍按旧包形状读 `rep_draw["shader"]` / `["pipe"]`，读到的恒为 `{}`，因此 `bindings` 全 0、`cbufs` 为空、`scan_pass_visuals` 的 `translucent_signage_local` 分支永不命中、`build_pass_evidence_bundle` 会落一个空 `shader.json`，且 `SKILL.md:59` / `references/workflows.md:21` 还写着“rep_draw 已含 pipe 和 shader”。不抛异常、不影响 MCP 与 bridge 契约，**先不管**；要修时按“删兜底 + 需要时显式调 `inspect_shader` / `inspect_pipeline_state`”处理。
+
+## shader dump 落地时发现的 inspect_mesh 缺陷（2026-12-15，未改）
+
+`inspect_mesh.vbs[].slot` 是错的：`GetVBuffers()` 返回的是**压缩列表**（只含非空槽），现在的实现用 `enumerate()` 的下标当 slot，实测真实槽位 `0/4/5` 被写成 `0/1/2`。而同一返回里的 `attrs[].vb_slot` 取自 `GetVertexInputs()`，是权威值——所以 `attrs` 里引用 slot 1/2/3 的属性在 `vbs` 里找不到对应项。
+
+`inspect_shader` 的 `ia.attrs` 用的是同一个 `vertex_inputs()`（已提到 `mesh.py` 模块级），因此不受影响。修 `vbs` 需要按真实槽位取 buffer（`GetVBuffers()` 本身不给 slot，得从 D3D12-specific 的 IA 状态或 `attr.vertexBuffer` 反查），应与 `attrs` 一起验。
