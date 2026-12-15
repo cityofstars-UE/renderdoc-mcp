@@ -17,7 +17,7 @@ not the tables.
 
 | Section | Count | Scope |
 | --- | --- | --- |
-| Live | 42 | 36 direct, 6 composite |
+| Live | 43 | 37 direct, 6 composite |
 | Offline | 4 | disk and saved state only |
 | Bridge-internal | 4 | dispatchable, not exposed |
 
@@ -78,6 +78,7 @@ Requires a frontend with a capture open.
 | Tool | Description |
 | --- | --- |
 | [inspect_texture_usage](tools.md#inspect_texture_usage) | Return a compact texture usage summary from the live capture. |
+| [read_texture](tools.md#read_texture) | Read a rectangle of one texture subresource and decode it into texel rows using the storage format: floats for float/depth, 0..1 for UNorm/SNorm, integers for UInt/SInt/Typeless, 0..1 floats for BC1-BC5. No file is written. Default rect is the top-left 64x32 of the mip; pass x/y/width/height, mip/slice/sample and optional eid. Formats without a decoder fail with unsupported_format. |
 | [export_event_textures](tools.md#export_event_textures) | Export one live event output render target or depth target to a file for before/after validation. |
 | [export_texture](tools.md#export_texture) | Export one live texture resource to an image file. Use type_cast (e.g. UNorm, Float, Depth) to preserve the observed view interpretation of typeless textures; omitted keeps the legacy Typeless behavior. |
 | [export_overlay_texture](tools.md#export_overlay_texture) | Export a debug overlay visualization (e.g. Highlight Drawcall) for one live event to an image file. |

@@ -96,6 +96,7 @@ TOOL_RETURNS: dict[str, str] = {
     "get_skill": "`key`, `name`, `description`, `instructions` (the SKILL.md body with relative links resolved).",
     "open_capture": "Capture facts; `verified` offline, `requested_path` on a load timeout.",
     "read_buffer": "Decoded rows plus the byte range read.",
+    "read_texture": "`rid`, `name`, `format`, `sub`, `size` (mip dims), `rect`, `rows[]` of `y` plus per-texel `values[]`, `row_count`, `truncated`.",
     "reset_replay_camera": "Queued reset; poll `get_replay_camera_state` for completion.",
     "revert_shader_edit": "`shader_id` (original), `freed_replacement`, `eid`, `stage`.",
     "export_event_textures": "`path`, `format`, `rid`, `name`, `eid`, `output_index`, `depth`.",
@@ -140,6 +141,7 @@ TOOL_NOTES: dict[str, str] = {
     "list_live_windows": "Use whenever more than one frontend window may be open.",
     "open_capture": "Live loads into qrenderdoc and waits for that path to become active; offline registers state and extracts a thumbnail with `renderdoccmd`.",
     "read_buffer": "Formats: `raw`, `float4`, `uint4`, `int4`, `matrix`/`float4x4`/`floatMxN`, and `structured` (with `stride`, or `structured:48`). Interactive reads are capped.",
+    "read_texture": "Values decode in the texture's storage format: floats for Float/Depth, 0..1 for UNorm/UNormSRGB, -1..1 for SNorm, ints for UInt/SInt/Typeless, 0..1 floats for BC1-BC5. Default rect is the top-left 64x32 of the mip; `width`/`height` are clipped to the mip and to 512x256 (`truncated=true`). `slice` is the array slice, cubemap face or 3D z plane; `sample` picks the MSAA sample. BC6/BC7, ETC, ASTC, YUV, PVRTC and D16S8 fail with `unsupported_format`. No file is written; `export_texture` is the image path.",
 }
 
 
@@ -169,6 +171,7 @@ TOOL_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "Inspect / resource / texture",
         (
             "inspect_texture_usage",
+            "read_texture",
             "export_event_textures",
             "export_texture",
             "export_overlay_texture",

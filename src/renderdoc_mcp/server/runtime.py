@@ -139,6 +139,7 @@ class LiveToolRegistry:
             "export_shader_raw_bytes": self._export_shader_raw_bytes,
             "read_cbuffer": self._read_cbuffer,
             "read_buffer": self._read_buffer,
+            "read_texture": self._read_texture,
             "get_shader_disasm": self._get_shader_disasm,
             "get_shader_source": self._get_shader_source,
             "get_shader_code": self._get_shader_code,
@@ -365,6 +366,10 @@ class LiveToolRegistry:
     def _read_buffer(self, params: dict[str, Any]) -> Any:
         clean_params, window_id = self._split_window_params(params)
         return self.client.call("read_buffer", clean_params, window_id=window_id)
+
+    def _read_texture(self, params: dict[str, Any]) -> Any:
+        clean_params, window_id = self._split_window_params(params)
+        return self.client.call("read_texture", clean_params, window_id=window_id)
 
     def _get_shader_disasm(self, params: dict[str, Any]) -> Any:
         clean_params, window_id = self._split_window_params(params)
@@ -1032,6 +1037,35 @@ def maybe_create_fastmcp() -> Any | None:
                 "length": length,
                 "format": format,
                 "stride": stride,
+                "eid": eid,
+                "window_id": window_id,
+            },
+        )
+
+    @app.tool(description=descriptions["read_texture"])
+    def read_texture(
+        rid: str,
+        mip: int = 0,
+        slice: int = 0,
+        sample: int = 0,
+        x: int = 0,
+        y: int = 0,
+        width: int | None = None,
+        height: int | None = None,
+        eid: int | None = None,
+        window_id: str | None = None,
+    ) -> Any:
+        return live.require(
+            "read_texture",
+            {
+                "rid": rid,
+                "mip": mip,
+                "slice": slice,
+                "sample": sample,
+                "x": x,
+                "y": y,
+                "width": width,
+                "height": height,
                 "eid": eid,
                 "window_id": window_id,
             },

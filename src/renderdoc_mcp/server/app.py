@@ -42,6 +42,11 @@ V1_SUMMARY_TOOLS: tuple[ToolSpec, ...] = (
         True,
         "Read and decode bytes from a live buffer resource.",
     ),
+    ToolSpec(
+        "read_texture",
+        True,
+        "Read and decode texels from a live texture resource.",
+    ),
     ToolSpec("get_shader_disasm", True, "Write shader disassembly to dest; return path, line/byte counts and sha256."),
     ToolSpec("get_shader_source", True, "Write the shader's debug source file to dest and report its identity."),
     ToolSpec("get_shader_code", True, "Write source when available, else disassembly, to dest; kind says which."),
@@ -173,6 +178,11 @@ LIVE_BRIDGE_TOOLS: tuple[ToolSpec, ...] = (
         "inspect_texture_usage",
         True,
         "Return a compact texture usage summary from the live capture.",
+    ),
+    ToolSpec(
+        "read_texture",
+        True,
+        "Read a rectangle of one texture subresource and decode it into texel rows using the storage format: floats for float/depth, 0..1 for UNorm/SNorm, integers for UInt/SInt/Typeless, 0..1 floats for BC1-BC5. No file is written. Default rect is the top-left 64x32 of the mip; pass x/y/width/height, mip/slice/sample and optional eid. Formats without a decoder fail with unsupported_format.",
     ),
     ToolSpec(
         "get_shader_disasm",

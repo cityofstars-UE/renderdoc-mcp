@@ -28,7 +28,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 
 <!-- BEGIN GENERATED: tools-counts -->
 
-**46 tools** - 42 live (36 direct across 14 classes, 6 composite), 4 offline, 4 bridge-internal.
+**47 tools** - 43 live (37 direct across 14 classes, 6 composite), 4 offline, 4 bridge-internal.
 
 | Group | Tools | Source |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 | `Search` | 2 | [domains/search.py:7](../bridge_extension/renderdoc_mcp_bridge/domains/search.py#L7) |
 | `Inspect` | 3 | [domains/inventory.py:74](../bridge_extension/renderdoc_mcp_bridge/domains/inventory.py#L74), [domains/packets.py:6](../bridge_extension/renderdoc_mcp_bridge/domains/packets.py#L6) |
 | `Inspect / resource / mesh` | 3 | [domains/mesh.py:409](../bridge_extension/renderdoc_mcp_bridge/domains/mesh.py#L409), [domains/postvs.py:20](../bridge_extension/renderdoc_mcp_bridge/domains/postvs.py#L20) |
-| `Inspect / resource / texture` | 4 | [domains/export.py:10](../bridge_extension/renderdoc_mcp_bridge/domains/export.py#L10), [domains/texture.py:6](../bridge_extension/renderdoc_mcp_bridge/domains/texture.py#L6) |
+| `Inspect / resource / texture` | 5 | [domains/export.py:10](../bridge_extension/renderdoc_mcp_bridge/domains/export.py#L10), [domains/texture.py:9](../bridge_extension/renderdoc_mcp_bridge/domains/texture.py#L9) |
 | `Inspect / resource / buffer` | 3 | [domains/buffer.py:7](../bridge_extension/renderdoc_mcp_bridge/domains/buffer.py#L7), [domains/export.py:10](../bridge_extension/renderdoc_mcp_bridge/domains/export.py#L10), [domains/shader.py:14](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L14) |
 | `Inspect / resource / shader` | 7 | [domains/shader_debug.py:19](../bridge_extension/renderdoc_mcp_bridge/domains/shader_debug.py#L19), [domains/shader.py:14](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L14) |
 | `Inspect / resource` | 1 | [domains/pipeline.py:170](../bridge_extension/renderdoc_mcp_bridge/domains/pipeline.py#L170) |
@@ -57,8 +57,8 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### get_skill
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:784](../src/renderdoc_mcp/server/runtime.py#L784) -> [_get_skill](../src/renderdoc_mcp/server/runtime.py#L329)
-- **Bridge**: [request_handler.py:79](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L79) -> [domains/skills.py:47](../bridge_extension/renderdoc_mcp_bridge/domains/skills.py#L47)
+- **Server**: [runtime.py:789](../src/renderdoc_mcp/server/runtime.py#L789) -> [_get_skill](../src/renderdoc_mcp/server/runtime.py#L330)
+- **Bridge**: [request_handler.py:80](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L80) -> [domains/skills.py:47](../bridge_extension/renderdoc_mcp_bridge/domains/skills.py#L47)
 - **Mixin**: `SkillServiceMixin`
 - **Params**: `key: str`, `window_id: str | None = None`
 - **Returns**: `key`, `name`, `description`, `instructions` (the SKILL.md body with relative links resolved).
@@ -66,8 +66,8 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### list_skills
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:780](../src/renderdoc_mcp/server/runtime.py#L780) -> [_list_skills](../src/renderdoc_mcp/server/runtime.py#L325)
-- **Bridge**: [request_handler.py:78](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L78) -> [domains/skills.py:32](../bridge_extension/renderdoc_mcp_bridge/domains/skills.py#L32)
+- **Server**: [runtime.py:785](../src/renderdoc_mcp/server/runtime.py#L785) -> [_list_skills](../src/renderdoc_mcp/server/runtime.py#L326)
+- **Bridge**: [request_handler.py:79](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L79) -> [domains/skills.py:32](../bridge_extension/renderdoc_mcp_bridge/domains/skills.py#L32)
 - **Mixin**: `SkillServiceMixin`
 - **Params**: `window_id: str | None = None`
 - **Returns**: `count`, `skills[]` of `key`, `name`, `description`.
@@ -77,7 +77,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### open_capture
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:745](../src/renderdoc_mcp/server/runtime.py#L745) -> [_open_capture](../src/renderdoc_mcp/server/runtime.py#L183)
+- **Server**: [runtime.py:750](../src/renderdoc_mcp/server/runtime.py#L750) -> [_open_capture](../src/renderdoc_mcp/server/runtime.py#L184)
 - **Bridge**: [request_handler.py:47](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L47) -> [domains/capture.py:76](../bridge_extension/renderdoc_mcp_bridge/domains/capture.py#L76)
 - **Mixin**: `CaptureStatusService`
 - **Params**: `path: str`, `window_id: str | None = None`
@@ -87,7 +87,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### close_capture
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:753](../src/renderdoc_mcp/server/runtime.py#L753) -> [_close_capture](../src/renderdoc_mcp/server/runtime.py#L187)
+- **Server**: [runtime.py:758](../src/renderdoc_mcp/server/runtime.py#L758) -> [_close_capture](../src/renderdoc_mcp/server/runtime.py#L188)
 - **Bridge**: [request_handler.py:48](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L48) -> [domains/capture.py:120](../bridge_extension/renderdoc_mcp_bridge/domains/capture.py#L120)
 - **Mixin**: `CaptureStatusService`
 - **Params**: `window_id: str | None = None`
@@ -96,7 +96,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### get_capture_status
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:640](../src/renderdoc_mcp/server/runtime.py#L640) -> [_get_capture_status](../src/renderdoc_mcp/server/runtime.py#L179)
+- **Server**: [runtime.py:645](../src/renderdoc_mcp/server/runtime.py#L645) -> [_get_capture_status](../src/renderdoc_mcp/server/runtime.py#L180)
 - **Bridge**: [request_handler.py:41](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L41) -> [domains/capture.py:41](../bridge_extension/renderdoc_mcp_bridge/domains/capture.py#L41)
 - **Mixin**: `CaptureStatusService`
 - **Params**: `directory: str | None = None`, `window_id: str | None = None`
@@ -106,7 +106,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### get_capture_context
 
 - **Shape**: `composite`
-- **Server**: [runtime.py:648](../src/renderdoc_mcp/server/runtime.py#L648) -> [_get_capture_context](../src/renderdoc_mcp/server/runtime.py#L269)
+- **Server**: [runtime.py:653](../src/renderdoc_mcp/server/runtime.py#L653) -> [_get_capture_context](../src/renderdoc_mcp/server/runtime.py#L270)
 - **Bridge**: `get_capture_status` [request_handler.py:41](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L41)
 - **Params**: `path: str | None = None`, `sidecar: str | None = None`
 - **Returns**: `capture`, `sidecar` (path plus top-level keys), `ctx`.
@@ -114,7 +114,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### get_capture_hints
 
 - **Shape**: `composite`
-- **Server**: [runtime.py:657](../src/renderdoc_mcp/server/runtime.py#L657) -> [_get_capture_hints](../src/renderdoc_mcp/server/runtime.py#L288)
+- **Server**: [runtime.py:662](../src/renderdoc_mcp/server/runtime.py#L662) -> [_get_capture_hints](../src/renderdoc_mcp/server/runtime.py#L289)
 - **Bridge**: `get_capture_status` [request_handler.py:41](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L41)
 - **Params**: `path: str | None = None`, `sidecar: str | None = None`
 - **Returns**: `engine`, `scene`, `capture`, `selection`, `rdg`, `matches`.
@@ -122,7 +122,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### compare_capture_contexts
 
 - **Shape**: `composite`
-- **Server**: [runtime.py:666](../src/renderdoc_mcp/server/runtime.py#L666) -> [_compare_capture_contexts](../src/renderdoc_mcp/server/runtime.py#L307)
+- **Server**: [runtime.py:671](../src/renderdoc_mcp/server/runtime.py#L671) -> [_compare_capture_contexts](../src/renderdoc_mcp/server/runtime.py#L308)
 - **Bridge**: none
 - **Params**: `path_a: str`, `path_b: str`, `sidecar_a: str | None = None`, `sidecar_b: str | None = None`
 - **Returns**: `a`, `b`, `summary.changed`, `changes[]` with `path`/`type`/`a`/`b`.
@@ -131,7 +131,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### list_live_windows
 
 - **Shape**: `composite`
-- **Server**: [runtime.py:614](../src/renderdoc_mcp/server/runtime.py#L614) -> [_list_live_windows](../src/renderdoc_mcp/server/runtime.py#L471)
+- **Server**: [runtime.py:619](../src/renderdoc_mcp/server/runtime.py#L619) -> [_list_live_windows](../src/renderdoc_mcp/server/runtime.py#L476)
 - **Bridge**: `list_windows()` [bridge_client.py:101](../src/renderdoc_mcp/integration/bridge_client.py#L101)
 - **Params**: none
 - **Returns**: `count`, `windows[]` with `window_id`, `pid`, `loaded`, `capture_path`, `api`, `heartbeat_age_seconds`.
@@ -140,7 +140,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### attach_qrenderdoc
 
 - **Shape**: `composite`
-- **Server**: [runtime.py:618](../src/renderdoc_mcp/server/runtime.py#L618) -> [_attach_qrenderdoc](../src/renderdoc_mcp/server/runtime.py#L211)
+- **Server**: [runtime.py:623](../src/renderdoc_mcp/server/runtime.py#L623) -> [_attach_qrenderdoc](../src/renderdoc_mcp/server/runtime.py#L212)
 - **Bridge**: `open_capture` [request_handler.py:47](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L47); `get_capture_status` [request_handler.py:41](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L41); `list_windows()` [bridge_client.py:101](../src/renderdoc_mcp/integration/bridge_client.py#L101)
 - **Params**: `window_id: str | None = None`, `path: str | None = None`, `wait: float = 10.0`
 - **Returns**: `attached`, `window_id`, `window_count`, `windows`, `status`.
@@ -149,7 +149,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### connect_live_bridge
 
 - **Shape**: `composite`
-- **Server**: [runtime.py:629](../src/renderdoc_mcp/server/runtime.py#L629) -> [_attach_qrenderdoc](../src/renderdoc_mcp/server/runtime.py#L211)
+- **Server**: [runtime.py:634](../src/renderdoc_mcp/server/runtime.py#L634) -> [_attach_qrenderdoc](../src/renderdoc_mcp/server/runtime.py#L212)
 - **Bridge**: `open_capture` [request_handler.py:47](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L47); `get_capture_status` [request_handler.py:41](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L41); `list_windows()` [bridge_client.py:101](../src/renderdoc_mcp/integration/bridge_client.py#L101)
 - **Params**: `window_id: str | None = None`, `path: str | None = None`, `wait: float = 10.0`
 - **Returns**: Same payload as `attach_qrenderdoc`.
@@ -160,7 +160,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### list_marker_tree
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:797](../src/renderdoc_mcp/server/runtime.py#L797) -> [_list_marker_tree](../src/renderdoc_mcp/server/runtime.py#L333)
+- **Server**: [runtime.py:802](../src/renderdoc_mcp/server/runtime.py#L802) -> [_list_marker_tree](../src/renderdoc_mcp/server/runtime.py#L334)
 - **Bridge**: [request_handler.py:50](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L50) -> [domains/search.py:193](../bridge_extension/renderdoc_mcp_bridge/domains/search.py#L193)
 - **Mixin**: `EventSearchMixin`
 - **Params**: `dest: str | None = None`, `max_depth: int | None = None`, `limit: int = 5000`, `overwrite: bool = False`, `window_id: str | None = None`
@@ -170,7 +170,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### find_events
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:757](../src/renderdoc_mcp/server/runtime.py#L757) -> [_find_events](../src/renderdoc_mcp/server/runtime.py#L321)
+- **Server**: [runtime.py:762](../src/renderdoc_mcp/server/runtime.py#L762) -> [_find_events](../src/renderdoc_mcp/server/runtime.py#L322)
 - **Bridge**: [request_handler.py:49](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L49) -> [domains/search.py:32](../bridge_extension/renderdoc_mcp_bridge/domains/search.py#L32)
 - **Mixin**: `EventSearchMixin`
 - **Params**: `types: list[str]`, `name: str | None = None`, `exclude_names: list[str] | None = None`, `eid_min: int | None = None`, `eid_max: int | None = None`, `limit: int = 50`, `window_id: str | None = None`
@@ -182,7 +182,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### inspect_pass
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1203](../src/renderdoc_mcp/server/runtime.py#L1203) -> [_inspect_pass](../src/renderdoc_mcp/server/runtime.py#L432)
+- **Server**: [runtime.py:1237](../src/renderdoc_mcp/server/runtime.py#L1237) -> [_inspect_pass](../src/renderdoc_mcp/server/runtime.py#L437)
 - **Bridge**: [request_handler.py:52](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L52) -> [domains/packets.py:91](../bridge_extension/renderdoc_mcp_bridge/domains/packets.py#L91)
 - **Mixin**: `PacketServiceMixin`
 - **Params**: `eid: int`, `include_hints: bool = False`, `sidecar: str | None = None`, `window_id: str | None = None`
@@ -192,7 +192,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### inspect_pass_io
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1184](../src/renderdoc_mcp/server/runtime.py#L1184) -> [_inspect_pass_io](../src/renderdoc_mcp/server/runtime.py#L409)
+- **Server**: [runtime.py:1218](../src/renderdoc_mcp/server/runtime.py#L1218) -> [_inspect_pass_io](../src/renderdoc_mcp/server/runtime.py#L414)
 - **Bridge**: [request_handler.py:51](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L51) -> [domains/packets.py:38](../bridge_extension/renderdoc_mcp_bridge/domains/packets.py#L38)
 - **Mixin**: `PacketServiceMixin`
 - **Params**: `marker: str | None = None`, `eid: int | None = None`, `include_hints: bool = False`, `sidecar: str | None = None`, `window_id: str | None = None`
@@ -202,8 +202,8 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### export_capture_inventory
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1157](../src/renderdoc_mcp/server/runtime.py#L1157) -> [_export_capture_inventory](../src/renderdoc_mcp/server/runtime.py#L397)
-- **Bridge**: [request_handler.py:75](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L75) -> [domains/inventory.py:114](../bridge_extension/renderdoc_mcp_bridge/domains/inventory.py#L114)
+- **Server**: [runtime.py:1191](../src/renderdoc_mcp/server/runtime.py#L1191) -> [_export_capture_inventory](../src/renderdoc_mcp/server/runtime.py#L402)
+- **Bridge**: [request_handler.py:76](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L76) -> [domains/inventory.py:114](../bridge_extension/renderdoc_mcp_bridge/domains/inventory.py#L114)
 - **Mixin**: `CaptureInventoryServiceMixin`
 - **Params**: `dest: str`, `mode: str = 'resources'`, `after_eid: int = 0`, `limit: int = 64`, `overwrite: bool = False`, `window_id: str | None = None`
 - **Returns**: `path`, `mode`, per-kind counts, `next_after_eid`, `has_more`, `complete`.
@@ -214,8 +214,8 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### inspect_mesh
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1121](../src/renderdoc_mcp/server/runtime.py#L1121) -> [_inspect_mesh](../src/renderdoc_mcp/server/runtime.py#L385)
-- **Bridge**: [request_handler.py:72](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L72) -> [domains/mesh.py:425](../bridge_extension/renderdoc_mcp_bridge/domains/mesh.py#L425)
+- **Server**: [runtime.py:1155](../src/renderdoc_mcp/server/runtime.py#L1155) -> [_inspect_mesh](../src/renderdoc_mcp/server/runtime.py#L390)
+- **Bridge**: [request_handler.py:73](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L73) -> [domains/mesh.py:425](../bridge_extension/renderdoc_mcp_bridge/domains/mesh.py#L425)
 - **Mixin**: `MeshServiceMixin`
 - **Params**: `eid: int`, `window_id: str | None = None`
 - **Returns**: `topo`, `idx`, `inst`, `attrs[]`, `vbs[]`, `ib`, `postvs`.
@@ -224,8 +224,8 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### export_mesh
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1134](../src/renderdoc_mcp/server/runtime.py#L1134) -> [_export_mesh](../src/renderdoc_mcp/server/runtime.py#L389)
-- **Bridge**: [request_handler.py:73](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L73) -> [domains/mesh.py:833](../bridge_extension/renderdoc_mcp_bridge/domains/mesh.py#L833)
+- **Server**: [runtime.py:1168](../src/renderdoc_mcp/server/runtime.py#L1168) -> [_export_mesh](../src/renderdoc_mcp/server/runtime.py#L394)
+- **Bridge**: [request_handler.py:74](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L74) -> [domains/mesh.py:833](../bridge_extension/renderdoc_mcp_bridge/domains/mesh.py#L833)
 - **Mixin**: `MeshServiceMixin`
 - **Params**: `eid: int`, `dest: str`, `overwrite: bool = False`, `window_id: str | None = None`
 - **Returns**: OBJ `path`, `topology`, `indexed`, `vertices`/`indices`/`triangles`, `instances`, `attributes`, `warnings`.
@@ -234,8 +234,8 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### export_postvs
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1151](../src/renderdoc_mcp/server/runtime.py#L1151) -> [_export_postvs](../src/renderdoc_mcp/server/runtime.py#L393)
-- **Bridge**: [request_handler.py:74](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L74) -> [domains/postvs.py:21](../bridge_extension/renderdoc_mcp_bridge/domains/postvs.py#L21)
+- **Server**: [runtime.py:1185](../src/renderdoc_mcp/server/runtime.py#L1185) -> [_export_postvs](../src/renderdoc_mcp/server/runtime.py#L398)
+- **Bridge**: [request_handler.py:75](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L75) -> [domains/postvs.py:21](../bridge_extension/renderdoc_mcp_bridge/domains/postvs.py#L21)
 - **Mixin**: `PostVSExportServiceMixin`
 - **Params**: `eid: int`, `dest: str`, `first_instance: int = 0`, `instance_count: int = 1`, `view: int = 0`, `max_bytes: int = 536870912`, `window_id: str | None = None`
 - **Returns**: `manifest` path, `instances_exported`, `buffers`.
@@ -246,17 +246,27 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### inspect_texture_usage
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1100](../src/renderdoc_mcp/server/runtime.py#L1100) -> [_inspect_texture_usage](../src/renderdoc_mcp/server/runtime.py#L381)
-- **Bridge**: [request_handler.py:71](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L71) -> [domains/texture.py:7](../bridge_extension/renderdoc_mcp_bridge/domains/texture.py#L7)
+- **Server**: [runtime.py:1134](../src/renderdoc_mcp/server/runtime.py#L1134) -> [_inspect_texture_usage](../src/renderdoc_mcp/server/runtime.py#L386)
+- **Bridge**: [request_handler.py:72](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L72) -> [domains/texture.py:172](../bridge_extension/renderdoc_mcp_bridge/domains/texture.py#L172)
 - **Mixin**: `TextureServiceMixin`
 - **Params**: `rid: str | None = None`, `name: str | None = None`, `limit: int = 10`, `eid_min: int | None = None`, `eid_max: int | None = None`, `window_id: str | None = None`
 - **Returns**: Texture metadata, `uses`, `items[]`, plus producer/first-read/last-write when resolvable.
 - **Notes**: Pass `rid` or `name`; the fallback selection can pick an unhelpful resource.
 
+#### read_texture
+
+- **Shape**: `direct`
+- **Server**: [runtime.py:1046](../src/renderdoc_mcp/server/runtime.py#L1046) -> [_read_texture](../src/renderdoc_mcp/server/runtime.py#L370)
+- **Bridge**: [request_handler.py:68](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L68) -> [domains/texture.py:15](../bridge_extension/renderdoc_mcp_bridge/domains/texture.py#L15)
+- **Mixin**: `TextureServiceMixin`
+- **Params**: `rid: str`, `mip: int = 0`, `slice: int = 0`, `sample: int = 0`, `x: int = 0`, `y: int = 0`, `width: int | None = None`, `height: int | None = None`, `eid: int | None = None`, `window_id: str | None = None`
+- **Returns**: `rid`, `name`, `format`, `sub`, `size` (mip dims), `rect`, `rows[]` of `y` plus per-texel `values[]`, `row_count`, `truncated`.
+- **Notes**: Values decode in the texture's storage format: floats for Float/Depth, 0..1 for UNorm/UNormSRGB, -1..1 for SNorm, ints for UInt/SInt/Typeless, 0..1 floats for BC1-BC5. Default rect is the top-left 64x32 of the mip; `width`/`height` are clipped to the mip and to 512x256 (`truncated=true`). `slice` is the array slice, cubemap face or 3D z plane; `sample` picks the MSAA sample. BC6/BC7, ETC, ASTC, YUV, PVRTC and D16S8 fail with `unsupported_format`. No file is written; `export_texture` is the image path.
+
 #### export_event_textures
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:885](../src/renderdoc_mcp/server/runtime.py#L885) -> [_export_event_textures](../src/renderdoc_mcp/server/runtime.py#L467)
+- **Server**: [runtime.py:890](../src/renderdoc_mcp/server/runtime.py#L890) -> [_export_event_textures](../src/renderdoc_mcp/server/runtime.py#L472)
 - **Bridge**: [request_handler.py:58](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L58) -> [domains/export.py:255](../bridge_extension/renderdoc_mcp_bridge/domains/export.py#L255)
 - **Mixin**: `ExportServiceMixin`
 - **Params**: `eid: int`, `output_index: int = 0`, `depth: bool = False`, `dest: str = 'PNG'`, `format: str | None = None`, `path: str | None = None`, `overwrite: bool = False`, `window_id: str | None = None`
@@ -265,7 +275,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### export_texture
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:862](../src/renderdoc_mcp/server/runtime.py#L862) -> [_export_texture](../src/renderdoc_mcp/server/runtime.py#L459)
+- **Server**: [runtime.py:867](../src/renderdoc_mcp/server/runtime.py#L867) -> [_export_texture](../src/renderdoc_mcp/server/runtime.py#L464)
 - **Bridge**: [request_handler.py:55](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L55) -> [domains/export.py:209](../bridge_extension/renderdoc_mcp_bridge/domains/export.py#L209)
 - **Mixin**: `ExportServiceMixin`
 - **Params**: `rid: str`, `eid: int | None = None`, `dest: str = 'PNG'`, `format: str | None = None`, `overwrite: bool = False`, `type_cast: str | None = None`, `window_id: str | None = None`
@@ -275,7 +285,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### export_overlay_texture
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:829](../src/renderdoc_mcp/server/runtime.py#L829) -> [_export_overlay_texture](../src/renderdoc_mcp/server/runtime.py#L455)
+- **Server**: [runtime.py:834](../src/renderdoc_mcp/server/runtime.py#L834) -> [_export_overlay_texture](../src/renderdoc_mcp/server/runtime.py#L460)
 - **Bridge**: [request_handler.py:59](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L59) -> [domains/export.py:314](../bridge_extension/renderdoc_mcp_bridge/domains/export.py#L314)
 - **Mixin**: `ExportServiceMixin`
 - **Params**: `eid: int`, `overlay: str = 'drawcall'`, `rid: str | None = None`, `dest: str = 'PNG'`, `window_id: str | None = None`
@@ -287,7 +297,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### read_buffer
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1018](../src/renderdoc_mcp/server/runtime.py#L1018) -> [_read_buffer](../src/renderdoc_mcp/server/runtime.py#L365)
+- **Server**: [runtime.py:1023](../src/renderdoc_mcp/server/runtime.py#L1023) -> [_read_buffer](../src/renderdoc_mcp/server/runtime.py#L366)
 - **Bridge**: [request_handler.py:67](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L67) -> [domains/buffer.py:215](../bridge_extension/renderdoc_mcp_bridge/domains/buffer.py#L215)
 - **Mixin**: `BufferServiceMixin`
 - **Params**: `rid: str`, `offset: int`, `length: int`, `format: str = 'raw'`, `stride: int | None = None`, `eid: int | None = None`, `window_id: str | None = None`
@@ -297,7 +307,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### read_cbuffer
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:999](../src/renderdoc_mcp/server/runtime.py#L999) -> [_read_cbuffer](../src/renderdoc_mcp/server/runtime.py#L361)
+- **Server**: [runtime.py:1004](../src/renderdoc_mcp/server/runtime.py#L1004) -> [_read_cbuffer](../src/renderdoc_mcp/server/runtime.py#L362)
 - **Bridge**: [request_handler.py:66](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L66) -> [domains/shader.py:1422](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L1422)
 - **Mixin**: `ShaderServiceMixin`
 - **Params**: `eid: int`, `stage: str`, `slot: int | None = None`, `raw: bool = False`, `window_id: str | None = None`
@@ -307,7 +317,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### export_buffer
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:848](../src/renderdoc_mcp/server/runtime.py#L848) -> [_export_buffer](../src/renderdoc_mcp/server/runtime.py#L463)
+- **Server**: [runtime.py:853](../src/renderdoc_mcp/server/runtime.py#L853) -> [_export_buffer](../src/renderdoc_mcp/server/runtime.py#L468)
 - **Bridge**: [request_handler.py:56](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L56) -> [domains/export.py:58](../bridge_extension/renderdoc_mcp_bridge/domains/export.py#L58)
 - **Mixin**: `ExportServiceMixin`
 - **Params**: `rid: str`, `dest: str`, `eid: int | None = None`, `offset: int = 0`, `length: int = 0`, `overwrite: bool = False`, `window_id: str | None = None`
@@ -319,7 +329,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### inspect_shader
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:910](../src/renderdoc_mcp/server/runtime.py#L910) -> [_inspect_shader](../src/renderdoc_mcp/server/runtime.py#L341)
+- **Server**: [runtime.py:915](../src/renderdoc_mcp/server/runtime.py#L915) -> [_inspect_shader](../src/renderdoc_mcp/server/runtime.py#L342)
 - **Bridge**: [request_handler.py:61](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L61) -> [domains/shader.py:797](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L797)
 - **Mixin**: `ShaderServiceMixin`
 - **Params**: `eid: int`, `stage: str`, `window_id: str | None = None`
@@ -329,8 +339,8 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### get_shader_code
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1079](../src/renderdoc_mcp/server/runtime.py#L1079) -> [_get_shader_code](../src/renderdoc_mcp/server/runtime.py#L377)
-- **Bridge**: [request_handler.py:70](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L70) -> [domains/shader.py:1598](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L1598)
+- **Server**: [runtime.py:1113](../src/renderdoc_mcp/server/runtime.py#L1113) -> [_get_shader_code](../src/renderdoc_mcp/server/runtime.py#L382)
+- **Bridge**: [request_handler.py:71](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L71) -> [domains/shader.py:1598](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L1598)
 - **Mixin**: `ShaderServiceMixin`
 - **Params**: `eid: int`, `stage: str`, `dest: str`, `file: str | None = None`, `file_index: int = 0`, `window_id: str | None = None`
 - **Returns**: `kind` (`source`/`disasm`), `shader`, `dest`, `line_count`, `byte_count`, `sha256`.
@@ -339,8 +349,8 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### get_shader_source
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1058](../src/renderdoc_mcp/server/runtime.py#L1058) -> [_get_shader_source](../src/renderdoc_mcp/server/runtime.py#L373)
-- **Bridge**: [request_handler.py:69](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L69) -> [domains/shader.py:1304](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L1304)
+- **Server**: [runtime.py:1092](../src/renderdoc_mcp/server/runtime.py#L1092) -> [_get_shader_source](../src/renderdoc_mcp/server/runtime.py#L378)
+- **Bridge**: [request_handler.py:70](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L70) -> [domains/shader.py:1304](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L1304)
 - **Mixin**: `ShaderServiceMixin`
 - **Params**: `eid: int`, `stage: str`, `dest: str`, `file: str | None = None`, `file_index: int = 0`, `window_id: str | None = None`
 - **Returns**: `debug` block, `files[]`, the dumped `file`, `dest`, `line_count`, `byte_count`, `sha256`.
@@ -349,8 +359,8 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### get_shader_disasm
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1041](../src/renderdoc_mcp/server/runtime.py#L1041) -> [_get_shader_disasm](../src/renderdoc_mcp/server/runtime.py#L369)
-- **Bridge**: [request_handler.py:68](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L68) -> [domains/shader.py:1734](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L1734)
+- **Server**: [runtime.py:1075](../src/renderdoc_mcp/server/runtime.py#L1075) -> [_get_shader_disasm](../src/renderdoc_mcp/server/runtime.py#L374)
+- **Bridge**: [request_handler.py:69](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L69) -> [domains/shader.py:1734](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L1734)
 - **Mixin**: `ShaderServiceMixin`
 - **Params**: `eid: int`, `stage: str`, `dest: str`, `window_id: str | None = None`
 - **Returns**: `shader`, `target`, `dest`, `line_count`, `byte_count`, `sha256`.
@@ -359,7 +369,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### export_shader_raw_bytes
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:982](../src/renderdoc_mcp/server/runtime.py#L982) -> [_export_shader_raw_bytes](../src/renderdoc_mcp/server/runtime.py#L357)
+- **Server**: [runtime.py:987](../src/renderdoc_mcp/server/runtime.py#L987) -> [_export_shader_raw_bytes](../src/renderdoc_mcp/server/runtime.py#L358)
 - **Bridge**: [request_handler.py:65](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L65) -> [domains/shader.py:1205](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L1205)
 - **Mixin**: `ShaderServiceMixin`
 - **Params**: `eid: int`, `stage: str`, `dest: str`, `window_id: str | None = None`
@@ -369,8 +379,8 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### export_shader_debug_trace
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1178](../src/renderdoc_mcp/server/runtime.py#L1178) -> [_export_shader_debug_trace](../src/renderdoc_mcp/server/runtime.py#L405)
-- **Bridge**: [request_handler.py:77](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L77) -> [domains/shader_debug.py:20](../bridge_extension/renderdoc_mcp_bridge/domains/shader_debug.py#L20)
+- **Server**: [runtime.py:1212](../src/renderdoc_mcp/server/runtime.py#L1212) -> [_export_shader_debug_trace](../src/renderdoc_mcp/server/runtime.py#L410)
+- **Bridge**: [request_handler.py:78](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L78) -> [domains/shader_debug.py:20](../bridge_extension/renderdoc_mcp_bridge/domains/shader_debug.py#L20)
 - **Mixin**: `ShaderDebugServiceMixin`
 - **Params**: `eid: int`, `x: int`, `y: int`, `dest: str`, `max_steps: int = 100000`, `overwrite: bool = False`, `window_id: str | None = None`
 - **Returns**: `path`, `steps`, `complete`; the JSON holds per-step PS state with exact bits.
@@ -379,7 +389,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### get_target_shader_encodings
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:925](../src/renderdoc_mcp/server/runtime.py#L925) -> [_get_target_shader_encodings](../src/renderdoc_mcp/server/runtime.py#L345)
+- **Server**: [runtime.py:930](../src/renderdoc_mcp/server/runtime.py#L930) -> [_get_target_shader_encodings](../src/renderdoc_mcp/server/runtime.py#L346)
 - **Bridge**: [request_handler.py:62](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L62) -> [domains/shader.py:902](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L902)
 - **Mixin**: `ShaderServiceMixin`
 - **Params**: `window_id: str | None = None`
@@ -390,7 +400,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### inspect_pipeline_state
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:816](../src/renderdoc_mcp/server/runtime.py#L816) -> [_inspect_pipeline_state](../src/renderdoc_mcp/server/runtime.py#L337)
+- **Server**: [runtime.py:821](../src/renderdoc_mcp/server/runtime.py#L821) -> [_inspect_pipeline_state](../src/renderdoc_mcp/server/runtime.py#L338)
 - **Bridge**: [request_handler.py:60](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L60) -> [domains/pipeline.py:588](../bridge_extension/renderdoc_mcp_bridge/domains/pipeline.py#L588)
 - **Mixin**: `PipelineStateServiceMixin`
 - **Params**: `eid: int`, `window_id: str | None = None`
@@ -401,8 +411,8 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### export_pixel_history
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:1171](../src/renderdoc_mcp/server/runtime.py#L1171) -> [_export_pixel_history](../src/renderdoc_mcp/server/runtime.py#L401)
-- **Bridge**: [request_handler.py:76](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L76) -> [domains/inventory.py:75](../bridge_extension/renderdoc_mcp_bridge/domains/inventory.py#L75)
+- **Server**: [runtime.py:1205](../src/renderdoc_mcp/server/runtime.py#L1205) -> [_export_pixel_history](../src/renderdoc_mcp/server/runtime.py#L406)
+- **Bridge**: [request_handler.py:77](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L77) -> [domains/inventory.py:75](../bridge_extension/renderdoc_mcp_bridge/domains/inventory.py#L75)
 - **Mixin**: `CaptureInventoryServiceMixin`
 - **Params**: `rid: str`, `x: int`, `y: int`, `dest: str`, `eid_min: int = 0`, `eid_max: int = 4294967295`, `overwrite: bool = False`, `window_id: str | None = None`
 - **Returns**: `path`, `modification_count`, `complete`; the JSON holds modifications and rejection reasons.
@@ -411,7 +421,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### apply_shader_edit
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:936](../src/renderdoc_mcp/server/runtime.py#L936) -> [_apply_shader_edit](../src/renderdoc_mcp/server/runtime.py#L349)
+- **Server**: [runtime.py:941](../src/renderdoc_mcp/server/runtime.py#L941) -> [_apply_shader_edit](../src/renderdoc_mcp/server/runtime.py#L350)
 - **Bridge**: [request_handler.py:63](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L63) -> [domains/shader.py:936](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L936)
 - **Mixin**: `ShaderServiceMixin`
 - **Params**: `eid: int`, `stage: str`, `source: str | None = None`, `source_path: str | None = None`, `source_encoding: str = 'hlsl'`, `entry: str | None = None`, `profile: str | None = None`, `compile_cmdline: str | None = None`, `fresh_flags: bool = False`, `window_id: str | None = None`
@@ -421,7 +431,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### revert_shader_edit
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:965](../src/renderdoc_mcp/server/runtime.py#L965) -> [_revert_shader_edit](../src/renderdoc_mcp/server/runtime.py#L353)
+- **Server**: [runtime.py:970](../src/renderdoc_mcp/server/runtime.py#L970) -> [_revert_shader_edit](../src/renderdoc_mcp/server/runtime.py#L354)
 - **Bridge**: [request_handler.py:64](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L64) -> [domains/shader.py:1107](../bridge_extension/renderdoc_mcp_bridge/domains/shader.py#L1107)
 - **Mixin**: `ShaderServiceMixin`
 - **Params**: `eid: int | None = None`, `stage: str | None = None`, `shader_id: str | None = None`, `window_id: str | None = None`
@@ -433,7 +443,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### configure_replay_camera
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:565](../src/renderdoc_mcp/server/runtime.py#L565) -> [_configure_replay_camera](../src/renderdoc_mcp/server/runtime.py#L195)
+- **Server**: [runtime.py:570](../src/renderdoc_mcp/server/runtime.py#L570) -> [_configure_replay_camera](../src/renderdoc_mcp/server/runtime.py#L196)
 - **Bridge**: [request_handler.py:43](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L43) -> [domains/camera.py:65](../bridge_extension/renderdoc_mcp_bridge/domains/camera.py#L65)
 - **Mixin**: `ReplayCameraService`
 - **Params**: `view: list[float]`, `projection: list[float]`, `fields: list[dict[str, Any]]`, `eid: int | None = None`, `output_rid: str | None = None`, `flip_y: bool | None = None`, `speed: float = 1.0`, `forward: str = '-Z'`, `world_up: str = '+Y'`, `enabled: bool = True`, `show: bool = True`, `expected_capture: str | None = None`, `window_id: str | None = None`
@@ -443,7 +453,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### configure_replay_camera_recipe
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:588](../src/renderdoc_mcp/server/runtime.py#L588) -> [_configure_replay_camera_recipe](../src/renderdoc_mcp/server/runtime.py#L203)
+- **Server**: [runtime.py:593](../src/renderdoc_mcp/server/runtime.py#L593) -> [_configure_replay_camera_recipe](../src/renderdoc_mcp/server/runtime.py#L204)
 - **Bridge**: [request_handler.py:45](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L45) -> [domains/camera.py:124](../bridge_extension/renderdoc_mcp_bridge/domains/camera.py#L124)
 - **Mixin**: `ReplayCameraService`
 - **Params**: `recipe: dict[str, Any]`, `run: bool = True`, `show: bool = True`, `expected_capture: str | None = None`, `window_id: str | None = None`
@@ -453,7 +463,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### apply_replay_camera_recipe
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:598](../src/renderdoc_mcp/server/runtime.py#L598) -> [_apply_replay_camera_recipe](../src/renderdoc_mcp/server/runtime.py#L207)
+- **Server**: [runtime.py:603](../src/renderdoc_mcp/server/runtime.py#L603) -> [_apply_replay_camera_recipe](../src/renderdoc_mcp/server/runtime.py#L208)
 - **Bridge**: [request_handler.py:46](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L46) -> [domains/camera.py:154](../bridge_extension/renderdoc_mcp_bridge/domains/camera.py#L154)
 - **Mixin**: `ReplayCameraService`
 - **Params**: `expected_capture: str | None = None`, `window_id: str | None = None`
@@ -463,7 +473,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### get_replay_camera_state
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:554](../src/renderdoc_mcp/server/runtime.py#L554) -> [_get_replay_camera_state](../src/renderdoc_mcp/server/runtime.py#L191)
+- **Server**: [runtime.py:559](../src/renderdoc_mcp/server/runtime.py#L559) -> [_get_replay_camera_state](../src/renderdoc_mcp/server/runtime.py#L192)
 - **Bridge**: [request_handler.py:42](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L42) -> [domains/camera.py:57](../bridge_extension/renderdoc_mcp_bridge/domains/camera.py#L57)
 - **Mixin**: `ReplayCameraService`
 - **Params**: `include_fields: bool = False`, `expected_capture: str | None = None`, `window_id: str | None = None`
@@ -473,7 +483,7 @@ the generated block; run `uv run python scripts/generate_docs.py write`.
 #### reset_replay_camera
 
 - **Shape**: `direct`
-- **Server**: [runtime.py:606](../src/renderdoc_mcp/server/runtime.py#L606) -> [_reset_replay_camera](../src/renderdoc_mcp/server/runtime.py#L199)
+- **Server**: [runtime.py:611](../src/renderdoc_mcp/server/runtime.py#L611) -> [_reset_replay_camera](../src/renderdoc_mcp/server/runtime.py#L200)
 - **Bridge**: [request_handler.py:44](../bridge_extension/renderdoc_mcp_bridge/request_handler.py#L44) -> [domains/camera.py:110](../bridge_extension/renderdoc_mcp_bridge/domains/camera.py#L110)
 - **Mixin**: `ReplayCameraService`
 - **Params**: `expected_capture: str | None = None`, `window_id: str | None = None`
@@ -487,7 +497,7 @@ Handled by `OfflineBootstrapAdapter`; no bridge contact, no RenderDoc process.
 ### compare_draw_packets
 
 - **Shape**: `offline`
-- **Server**: [runtime.py:719](../src/renderdoc_mcp/server/runtime.py#L719) -> [_compare_draw_packets](../src/renderdoc_mcp/server/runtime.py#L84) -> [adapter.py:116](../src/renderdoc_mcp/offline/adapter.py#L116)
+- **Server**: [runtime.py:724](../src/renderdoc_mcp/server/runtime.py#L724) -> [_compare_draw_packets](../src/renderdoc_mcp/server/runtime.py#L84) -> [adapter.py:115](../src/renderdoc_mcp/offline/adapter.py#L115)
 - **Params**: `file_a: str`, `file_b: str`
 - **Returns**: `a`, `b`, `summary.shader_changed`/`bindings_changed`/`args_changed`.
 - **Notes**: Reads JSON saved by earlier tool calls; no RenderDoc process needed.
@@ -495,7 +505,7 @@ Handled by `OfflineBootstrapAdapter`; no bridge contact, no RenderDoc process.
 ### compare_packet_artifacts
 
 - **Shape**: `offline`
-- **Server**: [runtime.py:706](../src/renderdoc_mcp/server/runtime.py#L706) -> [_compare_packet_artifacts](../src/renderdoc_mcp/server/runtime.py#L77) -> [adapter.py:113](../src/renderdoc_mcp/offline/adapter.py#L113)
+- **Server**: [runtime.py:711](../src/renderdoc_mcp/server/runtime.py#L711) -> [_compare_packet_artifacts](../src/renderdoc_mcp/server/runtime.py#L77) -> [adapter.py:112](../src/renderdoc_mcp/offline/adapter.py#L112)
 - **Params**: `file_a: str`, `file_b: str`
 - **Returns**: `a`, `b`, `summary.changed`, field-level `changes[]`.
 - **Notes**: Reads JSON saved by earlier tool calls; no RenderDoc process needed.
@@ -503,7 +513,7 @@ Handled by `OfflineBootstrapAdapter`; no bridge contact, no RenderDoc process.
 ### compare_pass_lists
 
 - **Shape**: `offline`
-- **Server**: [runtime.py:693](../src/renderdoc_mcp/server/runtime.py#L693) -> [_compare_pass_lists](../src/renderdoc_mcp/server/runtime.py#L70) -> [adapter.py:110](../src/renderdoc_mcp/offline/adapter.py#L110)
+- **Server**: [runtime.py:698](../src/renderdoc_mcp/server/runtime.py#L698) -> [_compare_pass_lists](../src/renderdoc_mcp/server/runtime.py#L70) -> [adapter.py:109](../src/renderdoc_mcp/offline/adapter.py#L109)
 - **Params**: `file_a: str`, `file_b: str`
 - **Returns**: `a`, `b`, `summary`, plus `added`/`removed`/`changed` per pass occurrence.
 - **Notes**: Passes match by name plus occurrence index, so duplicated pass names diff as separate entries.
@@ -511,7 +521,7 @@ Handled by `OfflineBootstrapAdapter`; no bridge contact, no RenderDoc process.
 ### compare_texture_usage_artifacts
 
 - **Shape**: `offline`
-- **Server**: [runtime.py:732](../src/renderdoc_mcp/server/runtime.py#L732) -> [_compare_texture_usage_artifacts](../src/renderdoc_mcp/server/runtime.py#L91) -> [adapter.py:119](../src/renderdoc_mcp/offline/adapter.py#L119)
+- **Server**: [runtime.py:737](../src/renderdoc_mcp/server/runtime.py#L737) -> [_compare_texture_usage_artifacts](../src/renderdoc_mcp/server/runtime.py#L91) -> [adapter.py:118](../src/renderdoc_mcp/offline/adapter.py#L118)
 - **Params**: `file_a: str`, `file_b: str`
 - **Returns**: `summary.uses_changed`/`producer_changed`/`first_read_changed`/`last_write_changed`.
 - **Notes**: Reads JSON saved by earlier tool calls; no RenderDoc process needed.
