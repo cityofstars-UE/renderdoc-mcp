@@ -27,18 +27,18 @@ Cheapest first. Each step hands back the ids the next one needs.
 
 **4. Values.** Every call here needs an id from step 2, which is also where a wrong rid quietly reads the wrong resource.
 
-- `inspect_cbuffer_values(eid, stage, slot)` — typed variables for one slot; `raw=true` adds the 16-byte rows so packing is visible.
+- `read_cbuffer(eid, stage, slot)` — typed variables for one slot; `raw=true` adds the 16-byte rows so packing is visible.
 - `read_buffer(rid, offset, length, format, stride, eid)` — decodes a range as `raw`, `float4`, `uint4`, `int4`, `matrix` or `structured`. Pass `eid` so the bytes are decoded with that event's view and stride, not the capture's last state; `structured` needs a stride, either `stride` or a number in the format token; `length=0` reads to the end.
 - `export_buffer(rid, dest, eid, offset, length)` — exact bytes, response carries `sha256`. Use it when the payload is too large to read as rows.
 - `inspect_texture_usage(rid=... | name=..., eid_min, eid_max)` — the one call that takes no `eid`: it summarises how a texture is used across a range (bindings, formats, mips), which answers "who writes this target" or "is this actually sampled" without walking events.
 
 **5. Geometry: layout, inputs, post-transform.** `inspect_mesh(eid)` gives the IA layout and the vertex/index bindings with rids. `export_mesh(eid, dest)` writes the VS-input mesh as OBJ. `export_postvs(eid, dest, first_instance, instance_count, view)` writes per-instance VS output plus exact layouts into a fresh directory — that is transformed data, so it is large by nature and never the first thing to try.
 
-**6. Images, when the question is visual.** `save_event_output_texture(eid, output_index, depth, dest, format)` saves the colour or depth target that event wrote. `debug_save_texture(rid, eid, dest, type_cast)` saves any resource as the event saw it, and `type_cast` (`UNorm`, `Float`, `Depth`) is what makes a typeless format readable instead of raw bits. `debug_save_overlay(eid, overlay="drawcall")` highlights the draw in the frame. All three write files, so ask for one only when something will look at it.
+**6. Images, when the question is visual.** `export_event_textures(eid, output_index, depth, dest, format)` saves the colour or depth target that event wrote. `export_texture(rid, eid, dest, type_cast)` saves any resource as the event saw it, and `type_cast` (`UNorm`, `Float`, `Depth`) is what makes a typeless format readable instead of raw bits. `export_overlay_texture(eid, overlay="drawcall")` highlights the draw in the frame. All three write files, so ask for one only when something will look at it.
 
 **7. When the answer is per-pixel.** `export_pixel_history(rid, x, y, dest, eid_min, eid_max)` lists every event that touched that pixel, in order — the direct answer to "why is this pixel wrong", and the reason to bound it with an eid range. `export_shader_debug_trace(eid, x, y, dest, max_steps)` steps that pixel's shader and dumps variables per step; it is the last resort, not the first.
 
-**8. When the question is a pass, not one event.** `get_pass_packet(marker=... | eid=...)` returns `pass` with the pass's own draw/dispatch counts, `io` (the resources the pass *writes*, listed once no matter how many draws in the subtree touch them, each with its next reader), `rep` (direct children) and `rep_draw` — one representative event's `inspect_pass` diagram, so that eid never needs a second call. For a resource's producer, first reader and last write, go to `inspect_texture_usage`.
+**8. When the question is a pass, not one event.** `inspect_pass_io(marker=... | eid=...)` returns `pass` with the pass's own draw/dispatch counts and `io` — the resources the pass *writes*, listed once no matter how many draws in the subtree touch them, each with its next reader. Direct children come from `find_events` on the pass range and one event's diagram from `inspect_pass`; neither is repeated here. For a resource's producer, first reader and last write, go to `inspect_texture_usage`.
 
 ## When to leave this tool
 

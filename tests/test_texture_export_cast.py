@@ -36,7 +36,7 @@ class TextureExportCastTests(unittest.TestCase):
             controller=ReplayController();service=Service()
             service.ctx=types.SimpleNamespace(GetAction=lambda eid:types.SimpleNamespace(outputs=['ResourceId::1'],depthOut='ResourceId::1'),GetResourceName=lambda rid:'target',Replay=lambda:types.SimpleNamespace(BlockInvoke=lambda callback:callback(controller)))
             dest=Path(directory)/'after.dds'
-            result=service.save_event_output_texture({'eid':17,'output_index':0,'format':'DDS','dest':str(dest)})
+            result=service.export_event_textures({'eid':17,'output_index':0,'format':'DDS','dest':str(dest)})
             self.assertTrue(result['ok']);self.assertEqual(dest.read_bytes(),b'17');self.assertEqual(controller.selections,[(17,True)])
     def test_depth_fast_path_selects_event(self):
         selections=[];service=Service();service.ctx=types.SimpleNamespace(GetAction=lambda eid:types.SimpleNamespace(depthOut='ResourceId::1'))

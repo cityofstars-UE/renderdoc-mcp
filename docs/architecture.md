@@ -35,8 +35,8 @@ Bridge internals are detailed in [bridge.md](bridge.md).
 
 | Class | Tools | Behavior |
 | --- | --- | --- |
-| Offline only | `list_captures`, `compare_pass_lists`, `compare_packet_artifacts`, `compare_draw_packets`, `compare_texture_usage_artifacts` | Always local; never contacts RenderDoc |
-| Hybrid | `get_capture_status`, `open_capture`, `find_latest_capture`, `load_latest_capture`, `wait_for_new_capture`, `get_capture_context`, `get_capture_hints`, `compare_capture_contexts` | Uses the live bridge when a window is reachable, otherwise local state/sidecars |
+| Offline only | `compare_pass_lists`, `compare_packet_artifacts`, `compare_draw_packets`, `compare_texture_usage_artifacts` | Always local; never contacts RenderDoc |
+| Hybrid | `get_capture_status`, `open_capture`, `get_capture_context`, `get_capture_hints`, `compare_capture_contexts` | Uses the live bridge when a window is reachable, otherwise local state/sidecars |
 | Live only | everything else | Returns `live_bridge_unavailable` with the current window list when no bridge answers |
 
 Hybrid tools never silently downgrade when a `window_id` was given explicitly: an explicit

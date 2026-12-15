@@ -9,8 +9,7 @@ the live bridge (see [bridge.md](bridge.md)).
 | Capability | Tools | Notes |
 | --- | --- | --- |
 | RenderDoc discovery | internal | `RENDERDOC_PATH`, then `C:\Program Files\RenderDoc`, then `C:\Program Files (x86)\RenderDoc` |
-| Capture inventory | `list_captures`, `find_latest_capture` | Recursive `.rdc` scan with size/mtime |
-| Register a capture | `open_capture`, `load_latest_capture` | Writes `.state/active_capture.json`; extracts a thumbnail with `renderdoccmd thumb` when an install is present |
+| Register a capture | `open_capture` | Writes `.state/active_capture.json`; extracts a thumbnail with `renderdoccmd thumb` when an install is present |
 | Status | `get_capture_status` | Persisted state plus freshness against the directory |
 | UE sidecar | `get_capture_context`, `get_capture_hints`, `compare_capture_contexts` | Pure JSON reads, no RenderDoc needed |
 | Artifact diffs | `compare_pass_lists`, `compare_packet_artifacts`, `compare_draw_packets`, `compare_texture_usage_artifacts` | Consume JSON saved from earlier live calls |
@@ -28,13 +27,13 @@ machine without RenderDoc.
 ```
 
 `.state/` is gitignored. `get_capture_status` reports only what is registered there; it never
-scans a directory. Use `find_latest_capture(directory=...)` when you actually want the newest
-`.rdc` on disk, and `load_latest_capture` to register it.
+scans a directory. Finding the newest `.rdc` on disk is left to the caller; register a chosen
+path with `open_capture`.
 
 ## What does not work offline
 
-- `find_events`, `list_marker_tree`, `get_frame_packet`, `get_pass_packet`, `inspect_pass`
-- `inspect_pipeline_state`, `inspect_shader`, shader code/disassembly, cbuffer and buffer reads
+- `find_events`, `list_marker_tree`, `inspect_pass_io`, `inspect_pass`
+- `inspect_pipeline_state`, `inspect_shader`, shader code/disassembly, cbuffer and buffer reads (`read_cbuffer`, `read_buffer`)
 - mesh, texture, overlay, pixel-history, shader-debug exports
 - everything else in [tools.md](tools.md) that is not marked **H** or **O**
 
@@ -52,7 +51,6 @@ Calling those without a live window returns `live_bridge_unavailable` with `wind
 ## CLI
 
 ```powershell
-uv run renderdoc-mcp run-local-json list_captures --params '{"root":"C:/Caps","limit":20}'
 uv run renderdoc-mcp run-local-json open_capture --params-file fixtures\requests\open_capture.json
 uv run renderdoc-mcp run-local-json get_capture_status --params '{"directory":"C:/Caps"}'
 uv run renderdoc-mcp run-local-json compare_pass_lists --params-file fixtures\requests\compare_pass_lists.json

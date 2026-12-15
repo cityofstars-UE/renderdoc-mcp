@@ -33,7 +33,7 @@ V1_SUMMARY_TOOLS: tuple[ToolSpec, ...] = (
         "Return one stage's shader id, source/entry, bindings, constants and signature; a vertex shader also gets ia.",
     ),
     ToolSpec(
-        "inspect_cbuffer_values",
+        "read_cbuffer",
         True,
         "Return constant-buffer bindings, ranges, and decoded variable values.",
     ),
@@ -58,11 +58,7 @@ OFFLINE_BOOTSTRAP_TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec("compare_packet_artifacts", True, "Compare two saved compact JSON packet artifacts."),
     ToolSpec("compare_draw_packets", True, "Compare two saved draw-packet artifacts with draw-focused summaries."),
     ToolSpec("compare_texture_usage_artifacts", True, "Compare two saved texture-usage artifacts with resource-flow summaries."),
-    ToolSpec("list_captures", True, "List capture files recursively under a root directory."),
     ToolSpec("open_capture", True, "Open a capture and return only high-level facts."),
-    ToolSpec("find_latest_capture", True, "Find the newest .rdc capture under a directory."),
-    ToolSpec("load_latest_capture", True, "Open the newest .rdc capture under a directory."),
-    ToolSpec("wait_for_new_capture", True, "Wait for a newer .rdc capture, then open it."),
 )
 
 
@@ -81,9 +77,6 @@ LIVE_BRIDGE_TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec("get_capture_status", True, "Return current capture status from the live bridge."),
     ToolSpec("open_capture", True, "Load a capture by path into the live qrenderdoc session."),
     ToolSpec("close_capture", True, "Close the active capture in one qrenderdoc bridge window."),
-    ToolSpec("find_latest_capture", True, "Find the newest .rdc capture under a directory."),
-    ToolSpec("load_latest_capture", True, "Load the newest .rdc capture into the live qrenderdoc session."),
-    ToolSpec("wait_for_new_capture", True, "Wait for a newer .rdc capture and load it into qrenderdoc."),
     ToolSpec(
         "get_capture_context",
         True,
@@ -162,14 +155,14 @@ LIVE_BRIDGE_TOOLS: tuple[ToolSpec, ...] = (
         "Export the raw shader bytecode bound at one event/stage to a local file.",
     ),
     ToolSpec(
-        "save_event_output_texture",
+        "export_event_textures",
         True,
-        "Save one live event output render target or depth target to an export file for before/after validation.",
+        "Export one live event output render target or depth target to a file for before/after validation.",
     ),
     ToolSpec(
-        "inspect_cbuffer_values",
+        "read_cbuffer",
         True,
-        "Return cbuffer binding ranges and actual variable values for one stage/event.",
+        "Read one constant buffer's binding range and decoded variable values at a stage/event.",
     ),
     ToolSpec(
         "read_buffer",
@@ -208,14 +201,9 @@ LIVE_BRIDGE_TOOLS: tuple[ToolSpec, ...] = (
     ),
     ToolSpec("export_postvs", True, "Export raw per-instance VS output buffers and exact mesh layouts into a fresh directory."),
     ToolSpec(
-        "get_frame_packet",
+        "inspect_pass_io",
         True,
-        "Return a compact frame-level packet for the live capture.",
-    ),
-    ToolSpec(
-        "get_pass_packet",
-        True,
-        "Return a pass's written resources, its direct children, and one representative event's pipeline diagram.",
+        "Return what one pass writes: its de-duplicated output targets and the next consumer of each.",
     ),
     ToolSpec(
         "inspect_pass",
@@ -223,14 +211,14 @@ LIVE_BRIDGE_TOOLS: tuple[ToolSpec, ...] = (
         "Return one draw or dispatch event's pipeline diagram: the stages it runs, each stage's shader and bindings, the rasterizer and viewports, the targets it writes, blend state, and the arguments the call was made with. Other event types are refused rather than answered with empty rows.",
     ),
     ToolSpec(
-        "debug_save_overlay",
+        "export_overlay_texture",
         True,
-        "Save a debug overlay texture such as Highlight Drawcall for one live event.",
+        "Export a debug overlay visualization (e.g. Highlight Drawcall) for one live event to an image file.",
     ),
     ToolSpec(
-        "debug_save_texture",
+        "export_texture",
         True,
-        "Save one live texture resource to an export file. Use type_cast (e.g. UNorm, Float, Depth) to preserve the observed view interpretation of typeless textures; omitted keeps the legacy Typeless behavior.",
+        "Export one live texture resource to an image file. Use type_cast (e.g. UNorm, Float, Depth) to preserve the observed view interpretation of typeless textures; omitted keeps the legacy Typeless behavior.",
     ),
     ToolSpec(
         "export_buffer",

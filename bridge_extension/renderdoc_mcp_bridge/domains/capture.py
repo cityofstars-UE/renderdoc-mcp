@@ -8,9 +8,8 @@ import renderdoc as rd
 
 from .base import BridgeService
 
-# Status reports only the capture that is already open. Deciding whether a
-# newer .rdc exists on disk is the job of find_latest_capture / wait_for_new_capture,
-# which walk the directory because the caller explicitly asked for it.
+# Status reports only the capture that is already open; it never walks the
+# capture directory. Finding a newer .rdc on disk is the caller's job.
 
 
 class CaptureStatusService(BridgeService):
@@ -141,89 +140,6 @@ class CaptureStatusService(BridgeService):
             "err": None,
             "meta": {"cap": "active", "truncated": False},
         }
-
-    def find_latest_capture(self, params):
-        directory = params.get("directory") or params.get("root")
-        if not directory:
-            return self._error("missing_args", "directory is required")
-        latest = self._latest_capture(directory, recursive=bool(params.get("recursive", True)))
-        if latest is None:
-            return self._error("capture_not_found", "No .rdc capture found under: {}".format(directory))
-        return {
-            "ok": True,
-            "mode": "summary",
-            "data": {"directory": os.path.abspath(str(directory)), "latest": latest},
-            "err": None,
-            "meta": {"cap": "active", "truncated": False},
-        }
-
-    def load_latest_capture(self, params):
-        latest_result = self.find_latest_capture(params)
-        if not latest_result["ok"]:
-            return latest_result
-        latest = latest_result["data"]["latest"]
-        result = self.open_capture({"path": latest["path"], "wait": params.get("wait", 10.0)})
-        if result.get("ok") and result.get("data") is not None:
-            result["data"]["selected_latest"] = latest
-        return result
-
-    def wait_for_new_capture(self, params):
-        directory = params.get("directory") or params.get("root")
-        if not directory:
-            return self._error("missing_args", "directory is required")
-
-        previous_path = params.get("previous_path")
-        if previous_path is None and self.ctx.IsCaptureLoaded():
-            previous_path = self.ctx.GetCaptureFilename()
-        previous_path = os.path.abspath(str(previous_path)) if previous_path else None
-        timeout = float(params.get("timeout", 30.0) or 30.0)
-        interval = float(params.get("interval", 0.5) or 0.5)
-        deadline = time.time() + timeout
-
-        previous_mtime = None
-        if previous_path and os.path.exists(previous_path):
-            previous_mtime = os.path.getmtime(previous_path)
-
-        while time.time() < deadline:
-            latest = self._latest_capture(directory, recursive=bool(params.get("recursive", True)))
-            if latest is not None:
-                is_different = not previous_path or not self._same_path(latest["path"], previous_path)
-                is_newer = previous_mtime is None or latest["mtime_ts"] > previous_mtime
-                if is_different and is_newer:
-                    result = self.open_capture({"path": latest["path"], "wait": params.get("wait", 10.0)})
-                    if result.get("ok") and result.get("data") is not None:
-                        result["data"]["previous_path"] = previous_path
-                        result["data"]["selected_latest"] = latest
-                    return result
-            time.sleep(interval)
-
-        return self._error("timeout", "Timed out waiting for a newer capture")
-
-    def _latest_capture(self, directory, recursive=True):
-        root = os.path.abspath(str(directory))
-        if not os.path.isdir(root):
-            return None
-
-        latest = None
-        walker = os.walk(root) if recursive else [(root, [], os.listdir(root))]
-        for current, _dirs, names in walker:
-            for name in names:
-                if not name.lower().endswith(".rdc"):
-                    continue
-                path = os.path.join(current, name)
-                if not os.path.isfile(path):
-                    continue
-                stat = self._capture_stat(path)
-                item = {
-                    "path": path,
-                    "name": name,
-                    "size": stat.get("size"),
-                    "mtime": stat.get("mtime"),
-                    "mtime_ts": stat.get("mtime_ts"),
-                }
-                if latest is None or (item["mtime_ts"], item["name"]) > (latest["mtime_ts"], latest["name"]):
-                    latest = item
-        return latest
 
     @staticmethod
     def _capture_stat(path):

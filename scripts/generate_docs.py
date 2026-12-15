@@ -63,8 +63,8 @@ TOOL_RETURNS: dict[str, str] = {
     "configure_replay_camera": "Queued configuration; poll `get_replay_camera_state` for completion.",
     "configure_replay_camera_recipe": "Scan start plus queue state; poll until `scanning` is false.",
     "connect_live_bridge": "Same payload as `attach_qrenderdoc`.",
-    "debug_save_overlay": "`path`, `target_rid`, `overlay_rid`.",
-    "debug_save_texture": "`path`, `type_cast`, `schema_version`, `error`.",
+    "export_overlay_texture": "`path`, `target_rid`, `overlay_rid`.",
+    "export_texture": "`path`, `type_cast`, `schema_version`, `error`.",
     "export_buffer": "`path`, `rid`, `bytes`, `resource_bytes`, `sha256`, `complete`.",
     "export_capture_inventory": "`path`, `mode`, per-kind counts, `next_after_eid`, `has_more`, `complete`.",
     "export_mesh": "OBJ `path`, `topology`, `indexed`, `vertices`/`indices`/`triangles`, `instances`, `attributes`, `warnings`.",
@@ -73,37 +73,32 @@ TOOL_RETURNS: dict[str, str] = {
     "export_shader_debug_trace": "`path`, `steps`, `complete`; the JSON holds per-step PS state with exact bits.",
     "export_shader_raw_bytes": "`dest`, `encoding`, `byte_count`, `sha256`.",
     "find_events": "`count`, `items[]` of `eid`, `name`, `type`, `parent_eid`; an empty `types` answers with `count: 0` and `meta.hint`.",
-    "find_latest_capture": "Newest `.rdc` under the directory, or `null`.",
     "get_capture_context": "`capture`, `sidecar` (path plus top-level keys), `ctx`.",
     "get_capture_hints": "`engine`, `scene`, `capture`, `selection`, `rdg`, `matches`.",
     "list_skills": "Call this before working in an unfamiliar area. Keys are `/Skills/<folder>`; loading is cheap, following the instructions is what costs context. Works with no capture loaded.",
     "get_skill": "One skill per call. The response starts with `Skill file: <absolute path>`; relative links in the body are already rewritten against that folder, so referenced files can be opened directly. Unknown keys return `unknown_skill`.",
     "get_capture_status": "`loaded`, `cap`, `path`, `name`, `size`, `mtime`, `api`, `directory`, `source_type`; offline returns the persisted state.",
     "inspect_pass": "`eid`, `type`, `pipeline`, `pass`, `args`, `pipeline_state[]` - one row per running stage (`ia`/`vs`/`rs`/`ps`/`om` for a draw, `cs` for a dispatch).",
-    "get_frame_packet": "`api`, `path`, `passes[]` with per-pass `stats`.",
-    "get_pass_packet": "`pass`, `io.out_rt`/`io.out_ds` (name plus next reader), `rep[]` (direct children), `rep_draw` (one representative event's pipeline diagram).",
+    "inspect_pass_io": "`pass` (eid, name, subtree stats) and `io.out_rt`/`io.out_ds` (written targets, each with its type/format/size and next reader).",
     "get_replay_camera_state": "Capabilities, pose, `busy`, `pending_update`, `scanning`, `last_error`, `scan_report`, counts, `unresolved`.",
     "get_shader_code": "`kind` (`source`/`disasm`), `shader`, `dest`, `line_count`, `byte_count`, `sha256`.",
     "get_shader_disasm": "`shader`, `target`, `dest`, `line_count`, `byte_count`, `sha256`.",
     "get_shader_source": "`debug` block, `files[]`, the dumped `file`, `dest`, `line_count`, `byte_count`, `sha256`.",
     "get_target_shader_encodings": "`api`, `encodings[]`.",
-    "inspect_cbuffer_values": "`cbufs[]` with `slot`, `block_index`, `name`, `bound`, decoded `variables[]`.",
+    "read_cbuffer": "`cbufs[]` with `slot`, `block_index`, `name`, `bound`, decoded `variables[]`.",
     "inspect_mesh": "`topo`, `idx`, `inst`, `attrs[]`, `vbs[]`, `ib`, `postvs`.",
     "inspect_pipeline_state": "`eid`, `api`, `ia.topo`, `sh`, `res` counts.",
     "inspect_shader": "`shader: {sid, source, entry}`, `bind`, `bindings`, `sig`, `cbufs[]`; `ia: {topo, attrs[]}` for a vertex shader only.",
     "inspect_texture_usage": "Texture metadata, `uses`, `items[]`, plus producer/first-read/last-write when resolvable.",
-    "list_captures": "`path`, `name`, `size`, `mtime` per capture.",
     "list_live_windows": "`count`, `windows[]` with `window_id`, `pid`, `loaded`, `capture_path`, `api`, `heartbeat_age_seconds`.",
     "list_marker_tree": "`path` of the written markdown, plus `marker_count`, `max_depth`, `bytes`, `truncated`.",
     "list_skills": "`count`, `skills[]` of `key`, `name`, `description`.",
     "get_skill": "`key`, `name`, `description`, `instructions` (the SKILL.md body with relative links resolved).",
-    "load_latest_capture": "`find_latest_capture` results plus the load/open outcome.",
     "open_capture": "Capture facts; `verified` offline, `requested_path` on a load timeout.",
     "read_buffer": "Decoded rows plus the byte range read.",
     "reset_replay_camera": "Queued reset; poll `get_replay_camera_state` for completion.",
     "revert_shader_edit": "`shader_id` (original), `freed_replacement`, `eid`, `stage`.",
-    "save_event_output_texture": "`path`, `format`, `rid`, `name`, `eid`, `output_index`, `depth`.",
-    "wait_for_new_capture": "The newer capture plus the load outcome.",
+    "export_event_textures": "`path`, `format`, `rid`, `name`, `eid`, `output_index`, `depth`.",
 }
 
 TOOL_NOTES: dict[str, str] = {
@@ -119,8 +114,8 @@ TOOL_NOTES: dict[str, str] = {
     "apply_replay_camera_recipe": "Inspect `scan_report` first: a queued response does not prove GPU replay succeeded.",
     "get_replay_camera_state": "Poll until `busy` and `pending_update` are false, then read `last_error`.",
     "reset_replay_camera": "Keeps the visible field configuration; poll until the queue clears.",
-    "debug_save_texture": "`type_cast`: `Typeless` (default), `Float`, `UNorm`, `SNorm`, `UInt`, `SInt`, `Depth`, `Double`, `UScaled`, `SScaled`. A D16 texture viewed as R16_UNorm must be exported as `UNorm`.",
-    "debug_save_overlay": "Overlays: `drawcall` (alias `highlight_drawcall`), `wireframe`, `depth`, `stencil`, `backface_cull`, `viewport_scissor`, `clear_before_draw`, `clear_before_pass`, `triangle_size_draw`, `triangle_size_pass`, `quad_overdraw_draw`, `quad_overdraw_pass`.",
+    "export_texture": "`type_cast`: `Typeless` (default), `Float`, `UNorm`, `SNorm`, `UInt`, `SInt`, `Depth`, `Double`, `UScaled`, `SScaled`. A D16 texture viewed as R16_UNorm must be exported as `UNorm`.",
+    "export_overlay_texture": "Overlays: `drawcall` (alias `highlight_drawcall`), `wireframe`, `depth`, `stencil`, `backface_cull`, `viewport_scissor`, `clear_before_draw`, `clear_before_pass`, `triangle_size_draw`, `triangle_size_pass`, `quad_overdraw_draw`, `quad_overdraw_pass`.",
     "apply_shader_edit": "`source_encoding`: `hlsl` (default), `dxbc`, `dxil`, `glsl`, `spirv`/`spv`, `slang`. Replacement is per event/stage, so revert before judging later events, and prove the change by re-rendering.",
     "revert_shader_edit": "Targets one replacement by `shader_id`, or by `eid` plus `stage`.",
     "export_buffer": "`length=0` exports the remainder. Reads are chunked, never shortened, and a partial result is never published.",
@@ -132,23 +127,79 @@ TOOL_NOTES: dict[str, str] = {
     "export_shader_raw_bytes": "Write `.dxbc` for DXBC and `.dxil` for DXIL; the file lands on the machine running RenderDoc.",
     "find_events": "Filters compose: name, name exclusion, type, and EID range - four fields, no overlap. `name` reads the row's own label; position is expressed by ids, so the way to scope a phase is `list_marker_tree` -> `eid_min`/`eid_max`, not a path substring. A row is `eid`/`name`/`type`/`parent_eid`: no path and no flags, because a path is the tree rendered once per row - `list_marker_tree` holds the ancestry. `types` is a required whitelist: pass it empty and nothing matches, which is reported as `meta.hint`. Every node that passes is returned: `len(items)` is the real count.",
     "list_marker_tree": "The file is the tree: two spaces per level, `- <label> (<first_eid>-<last_eid>) [draw N, dispatch N]`, one line per node that owns children. The range turns a line into an `eid_min`/`eid_max` query; the counts are subtree totals, so a parent includes its children. `copy`/`clear`/`resolve` are shown only when non-zero; markers and bookkeeping rows are not counted. `dest` defaults to `<capture>.marker-tree.md` beside the capture and refuses to replace an existing file without `overwrite=true`. `max_depth` drops deeper levels, `limit` caps the marker count and appends a truncation note to the file.",
-    "get_capture_status": "Pure in-memory read: no directory scan, so it stays fast even when the capture sits in a huge tree. Asking whether a newer `.rdc` exists is `find_latest_capture`.",
+    "get_capture_status": "Pure in-memory read: no directory scan, so it stays fast even when the capture sits in a huge tree.",
     "inspect_pass": "Rows are the stages the event actually runs, in flow order: `ia`/`vs`/`rs`/`ps`/`om` for a draw, `cs` alone for a dispatch. `hs`/`ds`/`gs` are not in the key set at all - UE's main path never enters them, so a capture that does simply shows one row fewer. A stage's `bind` omits empty categories (`uav` on a graphics event is normally absent) and an event that bound nothing has no `bind` key. `rid`/`sid` are numbers, not `\"ResourceId::72290\"` strings; `args` comes from the event chunk, not from action metadata, so the offsets are real. Samplers are not here - see `inspect_shader`, where a sampler sits beside the texture it modulates. `draw`/`dispatch` only: anything else is refused with `not_draw_or_dispatch` instead of returning empty rows that read like an answer.",
-    "get_frame_packet": "Filters compose: pass/draw substring, resource read/write, editor-only exclusion.",
-    "get_pass_packet": "`io` lists a resource once no matter how many draws in the subtree write it, so a five-target GBuffer pass stays five entries. `rep_draw` is one representative event's pipeline diagram, so the pass packet never needs a second call for that eid. `rep` lists direct children only: when the pass owns sub-markers, they appear as entries rather than being expanded into draws.",
+    "inspect_pass_io": "`io` lists a resource once no matter how many draws in the subtree write it, so a five-target GBuffer pass stays five entries. Direct children are `find_events` on the pass range and one event's diagram is `inspect_pass`; neither is repeated here. A `marker` is matched by substring like `find_events.name`; `eid` reads that node directly.",
     "get_shader_disasm": "File only - never inline text. Read or grep the returned `dest`; `sha256` makes a dump reproducible across runs.",
     "get_shader_source": "Needs captured source/debug info; otherwise use `get_shader_code`. With several files, `file`/`file_index` picks one, and `files[]` says which exist.",
     "get_shader_code": "Source first, disassembly fallback, so callers do not need to know which is available; `kind` says which was written.",
-    "inspect_cbuffer_values": "`slot` matches the fixed bind number or falls back to the block index; `raw=true` adds 16-byte `float4`/`int4`/`uint4` rows.",
+    "read_cbuffer": "`slot` matches the fixed bind number or falls back to the block index; `raw=true` adds 16-byte `float4`/`int4`/`uint4` rows.",
     "inspect_mesh": "`attrs` is the input layout and `vbs`/`ib` are bindings - not a substitute for exported geometry.",
     "inspect_shader": "`bind` is stage-local, `cbufs.variables` is a preview, and `sig` maps the stage interface before disassembly work. `shader.source` is `debugInfo.entrySourceName` and is `null` when the capture has no debug info - it is not a copy of `entry`. For `vs`, `ia.attrs` is the same layout `inspect_mesh.attrs` reports (slots are sparse and authoritative); join it with `sig.inputs` by name to catch a declared `float4` fed by `Float3`.",
     "inspect_texture_usage": "Pass `rid` or `name`; the fallback selection can pick an unhelpful resource.",
     "list_live_windows": "Use whenever more than one frontend window may be open.",
-    "load_latest_capture": "Live loads the newest capture into the frontend; offline only updates local state.",
     "open_capture": "Live loads into qrenderdoc and waits for that path to become active; offline registers state and extracts a thumbnail with `renderdoccmd`.",
     "read_buffer": "Formats: `raw`, `float4`, `uint4`, `int4`, `matrix`/`float4x4`/`floatMxN`, and `structured` (with `stride`, or `structured:48`). Interactive reads are capped.",
-    "list_captures": "Recursive `.rdc` scan; `limit` caps the listing.",
 }
+
+
+# Live tool layout, mirroring mcp-design.md's sections and resource sub-groups.
+# Every live tool (direct or composite) must appear in exactly one group; a
+# stale name or an unplaced tool fails generation instead of silently drifting.
+TOOL_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("Skill", ("get_skill", "list_skills")),
+    (
+        "Capture",
+        (
+            "open_capture",
+            "close_capture",
+            "get_capture_status",
+            "get_capture_context",
+            "get_capture_hints",
+            "compare_capture_contexts",
+            "list_live_windows",
+            "attach_qrenderdoc",
+            "connect_live_bridge",
+        ),
+    ),
+    ("Search", ("list_marker_tree", "find_events")),
+    ("Inspect", ("inspect_pass", "inspect_pass_io", "export_capture_inventory")),
+    ("Inspect / resource / mesh", ("inspect_mesh", "export_mesh", "export_postvs")),
+    (
+        "Inspect / resource / texture",
+        (
+            "inspect_texture_usage",
+            "export_event_textures",
+            "export_texture",
+            "export_overlay_texture",
+        ),
+    ),
+    ("Inspect / resource / buffer", ("read_buffer", "read_cbuffer", "export_buffer")),
+    (
+        "Inspect / resource / shader",
+        (
+            "inspect_shader",
+            "get_shader_code",
+            "get_shader_source",
+            "get_shader_disasm",
+            "export_shader_raw_bytes",
+            "export_shader_debug_trace",
+            "get_target_shader_encodings",
+        ),
+    ),
+    ("Inspect / resource", ("inspect_pipeline_state",)),
+    ("Debug", ("export_pixel_history", "apply_shader_edit", "revert_shader_edit")),
+    (
+        "Replay camera",
+        (
+            "configure_replay_camera",
+            "configure_replay_camera_recipe",
+            "apply_replay_camera_recipe",
+            "get_replay_camera_state",
+            "reset_replay_camera",
+        ),
+    ),
+)
 
 
 class DocsGenerationError(RuntimeError):
@@ -816,39 +867,68 @@ def _internal_section(method: BridgeMethod, snapshot: Snapshot) -> list[str]:
     return lines
 
 
-def _live_groups(
+def _tool_groups(
     snapshot: Snapshot, categories: Categories
 ) -> list[tuple[str, list[ToolInfo]]]:
-    groups: dict[str, list[ToolInfo]] = {}
-    for tool in snapshot.tools:
-        owner = _owner(tool, snapshot, categories)
-        if owner is None:
-            continue
-        groups.setdefault(owner, []).append(tool)
-    ordered = sorted(groups, key=lambda name: (name.endswith("Mixin"), name))
-    return [(name, groups[name]) for name in ordered]
+    """Live tools laid out by design section; every live tool placed once."""
+
+    live = {
+        tool.name: tool
+        for tool in snapshot.tools
+        if tool.name in set(categories.direct) | set(categories.composite)
+    }
+    groups: list[tuple[str, list[ToolInfo]]] = []
+    seen: set[str] = set()
+    for label, names in TOOL_GROUPS:
+        tools: list[ToolInfo] = []
+        for name in names:
+            if name in seen:
+                raise DocsGenerationError(f"{name} appears in more than one TOOL_GROUPS entry")
+            tool = live.get(name)
+            if tool is None:
+                raise DocsGenerationError(f"TOOL_GROUPS lists unknown live tool: {name}")
+            seen.add(name)
+            tools.append(tool)
+        if tools:
+            groups.append((label, tools))
+    missing = sorted(set(live) - seen)
+    if missing:
+        raise DocsGenerationError(f"live tools missing from TOOL_GROUPS: {', '.join(missing)}")
+    return groups
 
 
 def _summary(snapshot: Snapshot, categories: Categories) -> str:
-    groups = len(_live_groups(snapshot, categories))
+    owners = {
+        _owner(tool, snapshot, categories)
+        for tool in snapshot.tools
+        if tool.name in categories.direct
+    }
+    owners.discard(None)
     return (
         f"**{len(snapshot.tools)} tools** - {len(snapshot.tools) - len(categories.offline_only)} live "
-        f"({len(categories.direct)} direct across {groups} classes, "
+        f"({len(categories.direct)} direct across {len(owners)} classes, "
         f"{len(categories.composite)} composite), {len(categories.offline_only)} offline, "
         f"{len(categories.bridge_only)} bridge-internal."
     )
 
 
 def render_tools_counts(snapshot: Snapshot, categories: Categories) -> str:
-    groups = _live_groups(snapshot, categories)
     rows: list[tuple[str, str, str]] = []
-    for owner, tools in groups:
-        ref = snapshot.owners.get(owner)
-        rows.append((f"`{owner}`", str(len(tools)), _link(ref)))
-    rows.append(("Composite (no mixin)", str(len(categories.composite)), "server-side orchestration"))
-    rows.append(("Offline (no mixin)", str(len(categories.offline_only)), "`OfflineBootstrapAdapter`"))
+    for label, tools in _tool_groups(snapshot, categories):
+        owners = []
+        for tool in tools:
+            owner = _owner(tool, snapshot, categories)
+            if owner is not None and owner not in owners:
+                owners.append(owner)
+        source = (
+            ", ".join(_link(snapshot.owners.get(owner)) for owner in sorted(owners))
+            if owners
+            else "server-side orchestration"
+        )
+        rows.append((f"`{label}`", str(len(tools)), source))
+    rows.append(("Offline", str(len(categories.offline_only)), "`OfflineBootstrapAdapter`"))
     rows.append(
-        ("Bridge-internal (no mixin)", str(len(categories.bridge_only)), "dispatch only, not MCP")
+        ("Bridge-internal", str(len(categories.bridge_only)), "dispatch only, not MCP")
     )
     return "\n".join([_summary(snapshot, categories), "", _table(("Group", "Tools", "Source"), rows)])
 
@@ -864,21 +944,11 @@ def render_map_counts(snapshot: Snapshot, categories: Categories) -> str:
 
 
 def render_tools_body(snapshot: Snapshot, categories: Categories) -> str:
-    groups = _live_groups(snapshot, categories)
     lines = ["## Live tools", ""]
-    for owner, tools in groups:
-        lines += [f"### {owner}", ""]
-        ref = snapshot.owners.get(owner)
-        if ref is not None:
-            lines += [f"Implemented in {_link(ref)}.", ""]
+    for label, tools in _tool_groups(snapshot, categories):
+        lines += [f"### {label}", ""]
         for tool in tools:
             lines += _tool_section(tool, snapshot, categories, indent="####")
-
-    padded = [tool for tool in snapshot.tools if tool.name in categories.composite]
-    if padded:
-        lines += ["## Composite tools", "", "No 1:1 bridge method: the server lists windows, reads sidecars, or fans requests out.", ""]
-        for tool in padded:
-            lines += _tool_section(tool, snapshot, categories)
 
     offline = [tool for tool in snapshot.tools if tool.name in categories.offline_only]
     if offline:
@@ -908,9 +978,10 @@ def _map_table(snapshot: Snapshot, names: Iterable[str]) -> str:
 
 
 def render_map_live(snapshot: Snapshot, categories: Categories) -> str:
-    order = [tool.name for _owner, tools in _live_groups(snapshot, categories) for tool in tools]
-    order += list(categories.composite)
-    return _map_table(snapshot, order)
+    blocks: list[str] = []
+    for label, tools in _tool_groups(snapshot, categories):
+        blocks.append(f"### {label}\n\n" + _map_table(snapshot, [tool.name for tool in tools]))
+    return "\n\n".join(blocks)
 
 
 def render_map_offline(snapshot: Snapshot, categories: Categories) -> str:

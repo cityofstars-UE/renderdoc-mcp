@@ -54,7 +54,7 @@ class BridgeService:
         """Accept a number or either string spelling, return a ``ResourceId``.
 
         Packet tools report ids as numbers, so a caller hands one straight back
-        to ``read_buffer`` / ``debug_save_texture`` / ``inspect_texture_usage``.
+        to ``read_buffer`` / ``export_texture`` / ``inspect_texture_usage``.
         Those all compare ``str(rid)``, which never matches a bare number - the
         conversion happens once at the request boundary rather than in each of
         the readers. Unparseable values pass through untouched so names keep

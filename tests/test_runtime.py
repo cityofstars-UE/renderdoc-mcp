@@ -90,7 +90,7 @@ class RuntimeTests(unittest.TestCase):
     def test_live_registry_exposes_buffer_value_tools(self):
         registry = runtime.LiveToolRegistry(client=object())
 
-        self.assertIn("inspect_cbuffer_values", registry.handlers)
+        self.assertIn("read_cbuffer", registry.handlers)
         self.assertIn("read_buffer", registry.handlers)
         self.assertIn("list_live_windows", registry.handlers)
         self.assertIn("attach_qrenderdoc", registry.handlers)
@@ -100,7 +100,7 @@ class RuntimeTests(unittest.TestCase):
     def test_live_registry_exposes_event_output_export_tool(self):
         registry = runtime.LiveToolRegistry(client=object())
 
-        self.assertIn("save_event_output_texture", registry.handlers)
+        self.assertIn("export_event_textures", registry.handlers)
         self.assertIn("export_mesh", registry.handlers)
 
     def test_live_registry_routes_mesh_export_tool(self):

@@ -6,7 +6,6 @@ from datetime import datetime
 from pathlib import Path
 import hashlib
 import subprocess
-import time
 
 from renderdoc_mcp.capture_hints import load_capture_hints
 from renderdoc_mcp.contracts.common import DEFAULT_MODE, Envelope
@@ -32,8 +31,8 @@ class OfflineBootstrapAdapter:
     def get_capture_status(self, directory: str | None = None) -> Envelope:
         """Report the capture recorded in the local state file.
 
-        No directory scan: whether a newer capture exists on disk is answered by
-        find_latest_capture, which the caller has to ask for explicitly.
+        No directory scan: whether a newer capture exists on disk is the
+        caller's question, not this read's.
         """
 
         state = load_state()
@@ -156,79 +155,6 @@ class OfflineBootstrapAdapter:
             "meta": {"cap": None, "truncated": truncated, "count": total},
         }
 
-    def find_latest_capture(self, directory: str, recursive: bool = True) -> Envelope:
-        root = Path(directory)
-        if not root.exists() or not root.is_dir():
-            return {
-                "ok": False,
-                "mode": DEFAULT_MODE,
-                "data": None,
-                "err": {"code": "dir_not_found", "msg": f"Directory not found: {directory}"},
-                "meta": {"cap": None, "truncated": False},
-            }
-
-        latest = self._latest_capture(root, recursive)
-        if latest is None:
-            return {
-                "ok": False,
-                "mode": DEFAULT_MODE,
-                "data": None,
-                "err": {"code": "capture_not_found", "msg": f"No .rdc capture found under: {directory}"},
-                "meta": {"cap": None, "truncated": False},
-            }
-
-        return {
-            "ok": True,
-            "mode": DEFAULT_MODE,
-            "data": {"directory": str(root), "latest": latest},
-            "err": None,
-            "meta": {"cap": None, "truncated": False},
-        }
-
-    def load_latest_capture(self, directory: str, recursive: bool = True) -> Envelope:
-        latest = self.find_latest_capture(directory, recursive)
-        if not latest["ok"]:
-            return latest
-        result = self.open_capture(str(latest["data"]["latest"]["path"]))
-        if result.get("ok") and result.get("data") is not None:
-            result["data"]["selected_latest"] = latest["data"]["latest"]
-        return result
-
-    def wait_for_new_capture(
-        self,
-        directory: str,
-        previous_path: str | None = None,
-        timeout: float = 30.0,
-        interval: float = 0.5,
-        recursive: bool = True,
-    ) -> Envelope:
-        root = Path(directory)
-        if previous_path is None:
-            state = load_state()
-            previous_path = state.path if state else None
-        previous_mtime = Path(previous_path).stat().st_mtime if previous_path and Path(previous_path).exists() else None
-        deadline = time.time() + timeout
-        while time.time() < deadline:
-            latest = self._latest_capture(root, recursive)
-            if latest is not None:
-                is_different = previous_path is None or not self._same_path(str(latest["path"]), previous_path)
-                is_newer = previous_mtime is None or float(latest["mtime_ts"]) > previous_mtime
-                if is_different and is_newer:
-                    result = self.open_capture(str(latest["path"]))
-                    if result.get("ok") and result.get("data") is not None:
-                        result["data"]["previous_path"] = previous_path
-                        result["data"]["selected_latest"] = latest
-                    return result
-            time.sleep(interval)
-
-        return {
-            "ok": False,
-            "mode": DEFAULT_MODE,
-            "data": None,
-            "err": {"code": "timeout", "msg": "Timed out waiting for a newer capture"},
-            "meta": {"cap": None, "truncated": False},
-        }
-
     def open_capture(self, capture_path: str) -> Envelope:
         path = Path(capture_path)
         if not path.exists() or not path.is_file():
@@ -326,33 +252,3 @@ class OfflineBootstrapAdapter:
         digest = hashlib.sha1(str(path).encode("utf-8")).hexdigest()
         return f"cap_{digest[:12]}"
 
-    @staticmethod
-    def _latest_capture(root: Path, recursive: bool = True) -> dict[str, object] | None:
-        if not root.exists() or not root.is_dir():
-            return None
-        paths = root.rglob("*.rdc") if recursive else root.glob("*.rdc")
-        latest: dict[str, object] | None = None
-        for path in paths:
-            if not path.is_file():
-                continue
-            stat = path.stat()
-            item = {
-                "path": str(path),
-                "name": path.name,
-                "size": stat.st_size,
-                "mtime": datetime.fromtimestamp(stat.st_mtime).isoformat(),
-                "mtime_ts": stat.st_mtime,
-            }
-            if latest is None or (float(item["mtime_ts"]), str(item["name"])) > (
-                float(latest["mtime_ts"]),
-                str(latest["name"]),
-            ):
-                latest = item
-        return latest
-
-    @staticmethod
-    def _same_path(left: str, right: str) -> bool:
-        try:
-            return Path(left).resolve() == Path(right).resolve()
-        except OSError:
-            return str(Path(left).absolute()).lower() == str(Path(right).absolute()).lower()

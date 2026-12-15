@@ -76,7 +76,7 @@ class ClassificationTests(unittest.TestCase):
         self.assertIn("inspect_pass", direct)
         self.assertIn("get_capture_status", direct)
         self.assertIn("attach_qrenderdoc", composite)
-        self.assertIn("list_captures", offline)
+        self.assertIn("compare_pass_lists", offline)
         self.assertEqual(
             set(self.categories.bridge_only),
             {"ping", "debug_resource_ctx", "debug_resource_info", "export_texture_raw"},
@@ -192,16 +192,14 @@ class DocumentationShapeTests(unittest.TestCase):
             cells = [cell.strip().strip("*") for cell in line.strip().strip("|").split("|")]
             if len(cells) == 3 and cells[1].isdigit():
                 labelled[cells[0]] = int(cells[1])
-        self.assertEqual(labelled["Composite (no mixin)"], len(self.categories.composite))
-        self.assertEqual(labelled["Offline (no mixin)"], len(self.categories.offline_only))
-        self.assertEqual(labelled["Bridge-internal (no mixin)"], len(self.categories.bridge_only))
+        self.assertEqual(labelled["Offline"], len(self.categories.offline_only))
+        self.assertEqual(labelled["Bridge-internal"], len(self.categories.bridge_only))
         self.assertNotIn("Total MCP tools", labelled, "the summary line already states the total")
-        mixins = [count for label, count in labelled.items() if label.startswith("`")]
-        self.assertEqual(sum(mixins), len(self.categories.direct))
+        groups = [count for label, count in labelled.items() if label.startswith("`")]
+        live = len(self.categories.direct) + len(self.categories.composite)
+        self.assertEqual(sum(groups), live)
         self.assertEqual(
-            sum(mixins)
-            + labelled["Composite (no mixin)"]
-            + labelled["Offline (no mixin)"],
+            sum(groups) + labelled["Offline"],
             len(self.snapshot.tools),
         )
 

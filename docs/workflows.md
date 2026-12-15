@@ -17,14 +17,12 @@ re-capturing, and a packet stays valid evidence for any report.
 Cheapest sufficient evidence first:
 
 1. `get_capture_status` — which capture and which API (a pure read of the open capture).
-2. `get_frame_packet` — pass inventory with counts.
-3. `list_marker_tree` / `find_events` — narrow to the region of interest.
-4. `get_pass_packet` — pass IO and one representative draw (its `rep_draw` already embeds a draw
-   packet, so do not immediately re-query it).
-5. `inspect_pass` / `inspect_pipeline_state` / `inspect_shader` — only for events that matter.
-6. `inspect_texture_usage` — producer, first reader, last write for one RT or input.
-7. `get_shader_code` — source first, disassembly fallback; page with `offset`.
-8. Exports only when an image, binary, or mesh is the actual evidence.
+2. `list_marker_tree` / `find_events` — narrow to the region of interest.
+3. `inspect_pass_io` — what a pass writes (de-duplicated outputs plus next reader).
+4. `inspect_pass` / `inspect_pipeline_state` / `inspect_shader` — only for events that matter.
+5. `inspect_texture_usage` — producer, first reader, last write for one RT or input.
+6. `get_shader_code` — source first, disassembly fallback; page with `offset`.
+7. Exports only when an image, binary, or mesh is the actual evidence.
 
 Rules of thumb:
 
@@ -66,9 +64,9 @@ pipeline_bundle/
   flow.md
   passes/
     01_21110_compute_pass_1/
-      pass.json            get_pass_packet output
+      pass.json            inspect_pass_io output
       analysis.json        classification + evidence citations
-      rep_draw.json        representative draw packet
+      rep_draw.json        inspect_pass output for one representative draw
       outputs/             exported RT images for this pass
     ...
   resources/
@@ -92,7 +90,7 @@ Principles:
    output texture
 2. `get_target_shader_encodings` to see what the capture accepts
 3. `apply_shader_edit` with a minimal change
-4. `save_event_output_texture` to compare before/after
+4. `export_event_textures` to compare before/after
 5. `revert_shader_edit` when done
 
 Report the hypothesis, the exact edit, and the observed difference — never just "the shader now

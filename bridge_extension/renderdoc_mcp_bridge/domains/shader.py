@@ -1419,7 +1419,7 @@ class ShaderServiceMixin(ShaderSupportMixin):
         self.ctx.Replay().BlockInvoke(collect)
         return result
 
-    def inspect_cbuffer_values(self, params):
+    def read_cbuffer(self, params):
         if not self.ctx.IsCaptureLoaded():
             return self._no_capture()
 

@@ -387,7 +387,7 @@ class EventSearchMixin:
         Marker detection must not look at ``flags``: marker actions carry the
         marker bits, so they are never zero, and a ``flags == 0`` test silently
         classifies every marker as a plain action. Children are the structural
-        signal (same rule as ``PacketServiceMixin._is_marker_action``).
+        signal.
         """
 
         kind = cls._flag_kind(action.flags)

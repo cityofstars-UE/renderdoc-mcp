@@ -206,7 +206,7 @@ class ExportServiceMixin:
             "meta": {"cap": "active", "truncated": False},
         }
 
-    def debug_save_texture(self, params):
+    def export_texture(self, params):
         rid = params.get("rid")
         eid = params.get("eid")
         if rid is None:
@@ -252,7 +252,7 @@ class ExportServiceMixin:
             "meta": {"cap": "active", "truncated": False},
         }
 
-    def save_event_output_texture(self, params):
+    def export_event_textures(self, params):
         eid = params.get("eid")
         if eid is None:
             return {
@@ -288,7 +288,7 @@ class ExportServiceMixin:
             try:
                 result["name"] = self.ctx.GetResourceName(resolved_rid)
             except Exception as exc:
-                self._warn_swallow("export.save_event_output_texture.resource_name", exc)
+                self._warn_swallow("export.export_event_textures.resource_name", exc)
 
             saved = self._save_texture_resource(
                 controller,
@@ -311,7 +311,7 @@ class ExportServiceMixin:
             "meta": {"cap": "active", "truncated": False},
         }
 
-    def debug_save_overlay(self, params):
+    def export_overlay_texture(self, params):
         eid = params.get("eid")
         overlay_name = params.get("overlay", "drawcall")
         rid = params.get("rid")
@@ -356,7 +356,7 @@ class ExportServiceMixin:
                             target_rid = res_str
                             break
                 except Exception as exc:
-                    self._warn_swallow("export.debug_save_overlay.output_targets", exc)
+                    self._warn_swallow("export.export_overlay_texture.output_targets", exc)
                     target_rid = None
 
             if target_rid is None:
@@ -438,7 +438,7 @@ class ExportServiceMixin:
                     try:
                         controller.ShutdownOutput(out)
                     except Exception as exc:
-                        self._warn_swallow("export.debug_save_overlay.shutdown_output", exc)
+                        self._warn_swallow("export.export_overlay_texture.shutdown_output", exc)
 
         self.ctx.Replay().BlockInvoke(collect)
 

@@ -1,7 +1,6 @@
 {
-  "method": "get_pass_packet",
+  "method": "inspect_pass_io",
   "params": {
-    "marker": "Colour Pass #2",
-    "limit": 5
+    "marker": "Colour Pass #2"
   }
 }

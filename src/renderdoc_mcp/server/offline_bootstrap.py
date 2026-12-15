@@ -42,24 +42,6 @@ class OfflineBootstrapTools:
     def compare_texture_usage_artifacts(self, file_a: str, file_b: str) -> Envelope:
         return self.adapter.compare_texture_usage_artifacts(file_a, file_b)
 
-    def list_captures(self, root: str, limit: int = 50) -> Envelope:
-        return self.adapter.list_captures(root, limit)
-
     def open_capture(self, path: str) -> Envelope:
         return self.adapter.open_capture(path)
 
-    def find_latest_capture(self, directory: str, recursive: bool = True) -> Envelope:
-        return self.adapter.find_latest_capture(directory, recursive)
-
-    def load_latest_capture(self, directory: str, recursive: bool = True) -> Envelope:
-        return self.adapter.load_latest_capture(directory, recursive)
-
-    def wait_for_new_capture(
-        self,
-        directory: str,
-        previous_path: str | None = None,
-        timeout: float = 30.0,
-        interval: float = 0.5,
-        recursive: bool = True,
-    ) -> Envelope:
-        return self.adapter.wait_for_new_capture(directory, previous_path, timeout, interval, recursive)

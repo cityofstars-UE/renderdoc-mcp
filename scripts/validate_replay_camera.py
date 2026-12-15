@@ -39,7 +39,7 @@ async def main():
         state = (await call("get_replay_camera_state"))["data"]
         assert "fixture-" in state["capture_path"], "Run only against the owned fixture, not a user's capture"
         matrices = [float(i % 5 == 0) for i in range(16)]
-        cb = (await call("inspect_cbuffer_values", {"eid": 13, "stage": "vs", "slot": 0}))["data"]
+        cb = (await call("read_cbuffer", {"eid": 13, "stage": "vs", "slot": 0}))["data"]
         field = {"semantic": "View", "shader": cb["shader"]["sid"], "stage": "VS", "slot": 0,
                  "offset": 0, "first_event": 2, "last_event": 35, "row_major": True, "row_vector": False}
         config = {"view": matrices[:], "projection": matrices[:], "fields": [field], "eid": 35,
@@ -47,7 +47,7 @@ async def main():
         await call("configure_replay_camera", config)
         state = await settled()
         assert state["enabled"] and state["field_count"] == 1
-        await call("debug_save_texture", {"rid": "ResourceId::48", "eid": 35, "dest": str(dest / "baseline.png")})
+        await call("export_texture", {"rid": "ResourceId::48", "eid": 35, "dest": str(dest / "baseline.png")})
         results.append("MCP configuration populated native fields and completed replay")
 
         response = await call("configure_replay_camera", {**config, "view": [1, 2]}, ok=False)
@@ -59,8 +59,8 @@ async def main():
         config["view"][3] = .35
         await call("configure_replay_camera", config)
         await settled()
-        await call("debug_save_texture", {"rid": "ResourceId::48", "eid": 35, "dest": str(dest / "moved.png")})
-        await call("debug_save_texture", {"rid": "ResourceId::52", "eid": 69, "dest": str(dest / "reference.png")})
+        await call("export_texture", {"rid": "ResourceId::48", "eid": 35, "dest": str(dest / "moved.png")})
+        await call("export_texture", {"rid": "ResourceId::52", "eid": 69, "dest": str(dest / "reference.png")})
         assert (dest / "moved.png").read_bytes() == (dest / "reference.png").read_bytes()
         assert (dest / "baseline.png").read_bytes() != (dest / "moved.png").read_bytes()
         results.append("MCP camera image matches independent engine camera reference")
@@ -68,7 +68,7 @@ async def main():
         await call("reset_replay_camera", {"expected_capture": state["capture_path"]})
         state = await settled()
         assert not state["enabled"] and state["field_count"] == 1
-        await call("debug_save_texture", {"rid": "ResourceId::48", "eid": 35, "dest": str(dest / "restored.png")})
+        await call("export_texture", {"rid": "ResourceId::48", "eid": 35, "dest": str(dest / "restored.png")})
         assert (dest / "baseline.png").read_bytes() == (dest / "restored.png").read_bytes()
         results.append("MCP reset restores the exact image and retains field configuration")
     report = {"passed": True, "checks": results, "window_id": args.window_id,

@@ -1,9 +1,9 @@
 """`get_capture_status` must describe the open capture and nothing else.
 
 It used to walk the capture directory to answer "is this the newest .rdc?",
-which cost seconds whenever a capture sat in a large tree. That question now
-belongs to find_latest_capture / wait_for_new_capture, which walk only because
-the caller asked for it.
+which cost seconds whenever a capture sat in a large tree. Asking whether a
+newer .rdc exists is now the caller's job; the status read never touches the
+filesystem.
 """
 
 import importlib.util
@@ -132,7 +132,7 @@ class CaptureStatusTests(unittest.TestCase):
             "is_latest",
             "stale",
         ):
-            self.assertNotIn(legacy, data, "newest-on-disk logic belongs to find_latest_capture")
+            self.assertNotIn(legacy, data, "status never reports newest-on-disk facts")
 
     def test_status_without_a_capture_does_not_scan(self):
         service = _capture.CaptureStatusService(_Ctx(None, loaded=False))
@@ -167,49 +167,6 @@ class DescribeInstanceTests(unittest.TestCase):
     def test_describe_instance_without_capture(self):
         handler = _request_handler.RequestHandler(_Ctx(None, loaded=False))
         self.assertEqual(handler.describe_instance(), {"loaded": False})
-
-
-class FindLatestCaptureTests(unittest.TestCase):
-    def setUp(self):
-        self.service = _capture.CaptureStatusService(_Ctx(None, loaded=False))
-
-    def test_latest_capture_picks_the_newest_file(self):
-        with tempfile.TemporaryDirectory() as directory:
-            older = Path(directory) / "older.rdc"
-            newer = Path(directory) / "newer.rdc"
-            older.write_bytes(b"a")
-            newer.write_bytes(b"b")
-            os.utime(older, (1000, 1000))
-            os.utime(newer, (2000, 2000))
-
-            latest = self.service._latest_capture(directory)
-
-        self.assertEqual(Path(latest["path"]).name, "newer.rdc")
-
-    def test_latest_capture_searches_subdirectories_when_asked(self):
-        with tempfile.TemporaryDirectory() as directory:
-            nested = Path(directory) / "frames"
-            nested.mkdir()
-            root_file = Path(directory) / "root.rdc"
-            deep_file = nested / "deep.rdc"
-            root_file.write_bytes(b"a")
-            deep_file.write_bytes(b"b")
-            os.utime(root_file, (1000, 1000))
-            os.utime(deep_file, (2000, 2000))
-
-            recursive = self.service._latest_capture(directory, recursive=True)
-            shallow = self.service._latest_capture(directory, recursive=False)
-
-        self.assertEqual(Path(recursive["path"]).name, "deep.rdc")
-        self.assertEqual(Path(shallow["path"]).name, "root.rdc")
-
-    def test_find_latest_capture_returns_an_envelope(self):
-        with tempfile.TemporaryDirectory() as directory:
-            (Path(directory) / "a.rdc").write_bytes(b"a")
-            result = self.service.find_latest_capture({"directory": directory})
-
-        self.assertTrue(result["ok"])
-        self.assertEqual(result["data"]["latest"]["name"], "a.rdc")
 
 
 if __name__ == "__main__":

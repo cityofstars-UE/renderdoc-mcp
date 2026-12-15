@@ -31,11 +31,7 @@ class OfflineToolRegistry:
             "compare_packet_artifacts": self._compare_packet_artifacts,
             "compare_draw_packets": self._compare_draw_packets,
             "compare_texture_usage_artifacts": self._compare_texture_usage_artifacts,
-            "list_captures": self._list_captures,
             "open_capture": self._open_capture,
-            "find_latest_capture": self._find_latest_capture,
-            "load_latest_capture": self._load_latest_capture,
-            "wait_for_new_capture": self._wait_for_new_capture,
         }
 
     def invoke(self, method: str, params: dict[str, Any] | None = None) -> Any:
@@ -99,42 +95,12 @@ class OfflineToolRegistry:
             raise ValueError("file_a and file_b are required")
         return self.tools.compare_texture_usage_artifacts(str(file_a), str(file_b))
 
-    def _list_captures(self, params: dict[str, Any]) -> Any:
-        root = params.get("root")
-        if not root:
-            raise ValueError("root is required")
-        limit = int(params.get("limit", 50))
-        return self.tools.list_captures(str(root), limit)
-
     def _open_capture(self, params: dict[str, Any]) -> Any:
         path = params.get("path")
         if not path:
             raise ValueError("path is required")
         return self.tools.open_capture(str(path))
 
-    def _find_latest_capture(self, params: dict[str, Any]) -> Any:
-        directory = params.get("directory") or params.get("root")
-        if not directory:
-            raise ValueError("directory is required")
-        return self.tools.find_latest_capture(str(directory), bool(params.get("recursive", True)))
-
-    def _load_latest_capture(self, params: dict[str, Any]) -> Any:
-        directory = params.get("directory") or params.get("root")
-        if not directory:
-            raise ValueError("directory is required")
-        return self.tools.load_latest_capture(str(directory), bool(params.get("recursive", True)))
-
-    def _wait_for_new_capture(self, params: dict[str, Any]) -> Any:
-        directory = params.get("directory") or params.get("root")
-        if not directory:
-            raise ValueError("directory is required")
-        return self.tools.wait_for_new_capture(
-            str(directory),
-            str(params["previous_path"]) if params.get("previous_path") else None,
-            float(params.get("timeout", 30.0) or 30.0),
-            float(params.get("interval", 0.5) or 0.5),
-            bool(params.get("recursive", True)),
-        )
 
 
 class LiveToolRegistry:
@@ -154,28 +120,24 @@ class LiveToolRegistry:
             "get_capture_status": self._get_capture_status,
             "open_capture": self._open_capture,
             "close_capture": self._close_capture,
-            "find_latest_capture": self._find_latest_capture,
-            "load_latest_capture": self._load_latest_capture,
-            "wait_for_new_capture": self._wait_for_new_capture,
             "get_capture_context": self._get_capture_context,
             "get_capture_hints": self._get_capture_hints,
             "compare_capture_contexts": self._compare_capture_contexts,
             "find_events": self._find_events,
             "list_marker_tree": self._list_marker_tree,
-            "get_frame_packet": self._get_frame_packet,
-            "get_pass_packet": self._get_pass_packet,
+            "inspect_pass_io": self._inspect_pass_io,
             "inspect_pass": self._inspect_pass,
-            "debug_save_overlay": self._debug_save_overlay,
-            "debug_save_texture": self._debug_save_texture,
+            "export_overlay_texture": self._export_overlay_texture,
+            "export_texture": self._export_texture,
             "export_buffer": self._export_buffer,
-            "save_event_output_texture": self._save_event_output_texture,
+            "export_event_textures": self._export_event_textures,
             "inspect_pipeline_state": self._inspect_pipeline_state,
             "inspect_shader": self._inspect_shader,
             "get_target_shader_encodings": self._get_target_shader_encodings,
             "apply_shader_edit": self._apply_shader_edit,
             "revert_shader_edit": self._revert_shader_edit,
             "export_shader_raw_bytes": self._export_shader_raw_bytes,
-            "inspect_cbuffer_values": self._inspect_cbuffer_values,
+            "read_cbuffer": self._read_cbuffer,
             "read_buffer": self._read_buffer,
             "get_shader_disasm": self._get_shader_disasm,
             "get_shader_source": self._get_shader_source,
@@ -304,18 +266,6 @@ class LiveToolRegistry:
             "meta": {"cap": "active", "truncated": False},
         }
 
-    def _find_latest_capture(self, params: dict[str, Any]) -> Any:
-        clean_params, window_id = self._split_window_params(params)
-        return self.client.call("find_latest_capture", clean_params, window_id=window_id)
-
-    def _load_latest_capture(self, params: dict[str, Any]) -> Any:
-        clean_params, window_id = self._split_window_params(params)
-        return self.client.call("load_latest_capture", clean_params, window_id=window_id)
-
-    def _wait_for_new_capture(self, params: dict[str, Any]) -> Any:
-        clean_params, window_id = self._split_window_params(params)
-        return self.client.call("wait_for_new_capture", clean_params, window_id=window_id)
-
     def _get_capture_context(self, params: dict[str, Any]) -> Any:
         explicit_path = params.get("path")
         sidecar = params.get("sidecar")
@@ -408,9 +358,9 @@ class LiveToolRegistry:
         clean_params, window_id = self._split_window_params(params)
         return self.client.call("export_shader_raw_bytes", clean_params, window_id=window_id)
 
-    def _inspect_cbuffer_values(self, params: dict[str, Any]) -> Any:
+    def _read_cbuffer(self, params: dict[str, Any]) -> Any:
         clean_params, window_id = self._split_window_params(params)
-        return self.client.call("inspect_cbuffer_values", clean_params, window_id=window_id)
+        return self.client.call("read_cbuffer", clean_params, window_id=window_id)
 
     def _read_buffer(self, params: dict[str, Any]) -> Any:
         clean_params, window_id = self._split_window_params(params)
@@ -456,36 +406,13 @@ class LiveToolRegistry:
         clean_params, window_id = self._split_window_params(params)
         return self.client.call("export_shader_debug_trace", clean_params, window_id=window_id)
 
-    def _get_frame_packet(self, params: dict[str, Any]) -> Any:
+    def _inspect_pass_io(self, params: dict[str, Any]) -> Any:
         include_hints = bool(params.get("include_hints"))
         sidecar = params.get("sidecar")
         call_params, window_id = self._split_window_params(params)
         call_params.pop("include_hints", None)
         call_params.pop("sidecar", None)
-        result = self.client.call("get_frame_packet", call_params, window_id=window_id)
-        if not include_hints or not result.get("ok"):
-            return result
-        status = self.client.call("get_capture_status", window_id=window_id)
-        if not status.get("ok"):
-            return result
-        data = status.get("data") or {}
-        if not data.get("loaded") or not data.get("path"):
-            return result
-        return attach_capture_hints(
-            result,
-            str(data.get("path")),
-            cap=str(data.get("cap")) if data.get("cap") is not None else "active",
-            sidecar_path=str(sidecar) if sidecar else None,
-            packet_kind="frame",
-        )
-
-    def _get_pass_packet(self, params: dict[str, Any]) -> Any:
-        include_hints = bool(params.get("include_hints"))
-        sidecar = params.get("sidecar")
-        call_params, window_id = self._split_window_params(params)
-        call_params.pop("include_hints", None)
-        call_params.pop("sidecar", None)
-        result = self.client.call("get_pass_packet", call_params, window_id=window_id)
+        result = self.client.call("inspect_pass_io", call_params, window_id=window_id)
         if not include_hints or not result.get("ok"):
             return result
         status = self.client.call("get_capture_status", window_id=window_id)
@@ -525,21 +452,21 @@ class LiveToolRegistry:
             packet_kind="event",
         )
 
-    def _debug_save_overlay(self, params: dict[str, Any]) -> Any:
+    def _export_overlay_texture(self, params: dict[str, Any]) -> Any:
         clean_params, window_id = self._split_window_params(params)
-        return self.client.call("debug_save_overlay", clean_params, window_id=window_id)
+        return self.client.call("export_overlay_texture", clean_params, window_id=window_id)
 
-    def _debug_save_texture(self, params: dict[str, Any]) -> Any:
+    def _export_texture(self, params: dict[str, Any]) -> Any:
         clean_params, window_id = self._split_window_params(params)
-        return self.client.call("debug_save_texture", clean_params, window_id=window_id)
+        return self.client.call("export_texture", clean_params, window_id=window_id)
 
     def _export_buffer(self, params: dict[str, Any]) -> Any:
         clean_params, window_id = self._split_window_params(params)
         return self.client.call("export_buffer", clean_params, window_id=window_id)
 
-    def _save_event_output_texture(self, params: dict[str, Any]) -> Any:
+    def _export_event_textures(self, params: dict[str, Any]) -> Any:
         clean_params, window_id = self._split_window_params(params)
-        return self.client.call("save_event_output_texture", clean_params, window_id=window_id)
+        return self.client.call("export_event_textures", clean_params, window_id=window_id)
 
     def _list_live_windows(self, _: dict[str, Any]) -> Any:
         return self.client.list_windows()
@@ -814,10 +741,6 @@ def maybe_create_fastmcp() -> Any | None:
             },
         )
 
-    @app.tool(description=descriptions["list_captures"])
-    def list_captures(root: str, limit: int = 50) -> Any:
-        return offline.invoke("list_captures", {"root": root, "limit": limit})
-
     @app.tool(description=descriptions["open_capture"])
     def open_capture(path: str, window_id: str | None = None) -> Any:
         if live.available(window_id):
@@ -829,39 +752,6 @@ def maybe_create_fastmcp() -> Any | None:
     @app.tool(description=descriptions["close_capture"])
     def close_capture(window_id: str | None = None) -> Any:
         return live.require("close_capture", {"window_id": window_id})
-
-    @app.tool(description=descriptions["find_latest_capture"])
-    def find_latest_capture(directory: str, recursive: bool = True) -> Any:
-        params = {"directory": directory, "recursive": recursive}
-        if live.available():
-            return live.invoke("find_latest_capture", params)
-        return offline.invoke("find_latest_capture", params)
-
-    @app.tool(description=descriptions["load_latest_capture"])
-    def load_latest_capture(directory: str, recursive: bool = True) -> Any:
-        params = {"directory": directory, "recursive": recursive}
-        if live.available():
-            return live.invoke("load_latest_capture", params)
-        return offline.invoke("load_latest_capture", params)
-
-    @app.tool(description=descriptions["wait_for_new_capture"])
-    def wait_for_new_capture(
-        directory: str,
-        previous_path: str | None = None,
-        timeout: float = 30.0,
-        interval: float = 0.5,
-        recursive: bool = True,
-    ) -> Any:
-        params = {
-            "directory": directory,
-            "previous_path": previous_path,
-            "timeout": timeout,
-            "interval": interval,
-            "recursive": recursive,
-        }
-        if live.available():
-            return live.invoke("wait_for_new_capture", params)
-        return offline.invoke("wait_for_new_capture", params)
 
     @app.tool(description=descriptions["find_events"])
     def find_events(
@@ -935,8 +825,8 @@ def maybe_create_fastmcp() -> Any | None:
             },
         )
 
-    @app.tool(description=descriptions["debug_save_overlay"])
-    def debug_save_overlay(
+    @app.tool(description=descriptions["export_overlay_texture"])
+    def export_overlay_texture(
         eid: int,
         overlay: str = "drawcall",
         rid: str | None = None,
@@ -944,7 +834,7 @@ def maybe_create_fastmcp() -> Any | None:
         window_id: str | None = None,
     ) -> Any:
         return live.require(
-            "debug_save_overlay",
+            "export_overlay_texture",
             {
                 "eid": eid,
                 "overlay": overlay,
@@ -968,8 +858,8 @@ def maybe_create_fastmcp() -> Any | None:
                             "offset": offset, "length": length, "overwrite": overwrite,
                             "window_id": window_id})
 
-    @app.tool(description=descriptions["debug_save_texture"])
-    def debug_save_texture(
+    @app.tool(description=descriptions["export_texture"])
+    def export_texture(
         rid: str,
         eid: int | None = None,
         dest: str = "PNG",
@@ -979,7 +869,7 @@ def maybe_create_fastmcp() -> Any | None:
         window_id: str | None = None,
     ) -> Any:
         return live.require(
-            "debug_save_texture",
+            "export_texture",
             {
                 "rid": rid,
                 "eid": eid,
@@ -991,8 +881,8 @@ def maybe_create_fastmcp() -> Any | None:
             },
         )
 
-    @app.tool(description=descriptions["save_event_output_texture"])
-    def save_event_output_texture(
+    @app.tool(description=descriptions["export_event_textures"])
+    def export_event_textures(
         eid: int,
         output_index: int = 0,
         depth: bool = False,
@@ -1003,7 +893,7 @@ def maybe_create_fastmcp() -> Any | None:
         window_id: str | None = None,
     ) -> Any:
         return live.require(
-            "save_event_output_texture",
+            "export_event_textures",
             {
                 "eid": eid,
                 "output_index": output_index,
@@ -1105,8 +995,8 @@ def maybe_create_fastmcp() -> Any | None:
             },
         )
 
-    @app.tool(description=descriptions["inspect_cbuffer_values"])
-    def inspect_cbuffer_values(
+    @app.tool(description=descriptions["read_cbuffer"])
+    def read_cbuffer(
         eid: int,
         stage: str,
         slot: int | None = None,
@@ -1114,7 +1004,7 @@ def maybe_create_fastmcp() -> Any | None:
         window_id: str | None = None,
     ) -> Any:
         return live.require(
-            "inspect_cbuffer_values",
+            "read_cbuffer",
             {
                 "eid": eid,
                 "stage": stage,
@@ -1290,48 +1180,19 @@ def maybe_create_fastmcp() -> Any | None:
         return live.require("export_shader_debug_trace", {"eid": eid, "x": x, "y": y, "dest": dest,
             "max_steps": max_steps, "overwrite": overwrite, "window_id": window_id})
 
-    @app.tool(description=descriptions["get_frame_packet"])
-    def get_frame_packet(
-        limit: int = 20,
-        include_hints: bool = False,
-        sidecar: str | None = None,
-        pass_contains: str | None = None,
-        draw_contains: str | None = None,
-        only_writes_to_resource: str | None = None,
-        only_reads_resource: str | None = None,
-        exclude_editor_only: bool = False,
-        window_id: str | None = None,
-    ) -> Any:
-        return live.require(
-            "get_frame_packet",
-            {
-                "limit": limit,
-                "include_hints": include_hints,
-                "sidecar": sidecar,
-                "pass_contains": pass_contains,
-                "draw_contains": draw_contains,
-                "only_writes_to_resource": only_writes_to_resource,
-                "only_reads_resource": only_reads_resource,
-                "exclude_editor_only": exclude_editor_only,
-                "window_id": window_id,
-            },
-        )
-
-    @app.tool(description=descriptions["get_pass_packet"])
-    def get_pass_packet(
+    @app.tool(description=descriptions["inspect_pass_io"])
+    def inspect_pass_io(
         marker: str | None = None,
         eid: int | None = None,
-        limit: int = 8,
         include_hints: bool = False,
         sidecar: str | None = None,
         window_id: str | None = None,
     ) -> Any:
         return live.require(
-            "get_pass_packet",
+            "inspect_pass_io",
             {
                 "marker": marker,
                 "eid": eid,
-                "limit": limit,
                 "include_hints": include_hints,
                 "sidecar": sidecar,
                 "window_id": window_id,

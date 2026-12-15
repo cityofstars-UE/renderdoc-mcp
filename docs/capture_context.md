@@ -58,7 +58,7 @@ derives `matches`:
   packet is a pass or draw packet (substring match against the pass name)
 - `selection_present`, plus `selection_material` when a material is recorded
 
-`get_pass_packet` / `inspect_pass` with `include_hints=true` attach this block as `ue` inside
+`inspect_pass_io` / `inspect_pass` with `include_hints=true` attach this block as `ue` inside
 `data`. Hints are hints: they never change packet contents and never claim a draw belongs to the
 selected actor. Use `find_events(name="*<token>*")` when you actually need to locate events by
 name: the hint names are labels, and a glob over `name` searches exactly those labels.

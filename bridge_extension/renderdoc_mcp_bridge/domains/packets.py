@@ -7,10 +7,6 @@ class PacketServiceMixin:
     def _action_name(self, action):
         return action.customName or action.GetName(self.ctx.GetStructuredFile())
 
-    @staticmethod
-    def _is_marker_action(action):
-        return action is not None and len(action.children) > 0
-
     def _find_action_path(self, actions, eid, path=None):
         path = path or []
         for action in actions:
@@ -39,45 +35,21 @@ class PacketServiceMixin:
             return None
         return self._action_name(path[-2])
 
-    def _flatten_non_marker_actions(self, actions):
-        items = []
-        for action in actions:
-            if self._is_marker_action(action):
-                items.extend(self._flatten_non_marker_actions(action.children))
-            else:
-                items.append(action)
-        return items
+    def inspect_pass_io(self, params):
+        """What one pass writes: its de-duplicated outputs and their next readers.
 
-    def get_frame_packet(self, params):
-        if not self.ctx.IsCaptureLoaded():
-            return self._no_capture()
+        A marker node owns no ``outputs`` of its own - only the draws and clears
+        inside it do. `io` folds the many draws that share one target into a
+        single entry with the next consumer, which is the pass-level question.
+        One event's slot state is `inspect_pass`; a pass's direct children are
+        `find_events` on its range, so neither is repeated here.
+        """
 
-        limit = int(params.get("limit", 20) or 20)
-        pass_summary = self._filtered_frame_passes(params, limit)
-        return {
-            "ok": True,
-            "mode": "summary",
-            "data": {
-                "api": str(self.ctx.APIProps().pipelineType),
-                "path": self.ctx.GetCaptureFilename(),
-                "passes": pass_summary["items"],
-                "filters": pass_summary["filters"],
-            },
-            "err": None,
-            "meta": {
-                "cap": "active",
-                "truncated": pass_summary["truncated"],
-                "count": pass_summary["count"],
-            },
-        }
-
-    def get_pass_packet(self, params):
         if not self.ctx.IsCaptureLoaded():
             return self._no_capture()
 
         marker = params.get("marker") or params.get("pass")
         eid = params.get("eid")
-        limit = int(params.get("limit", 8) or 8)
 
         pass_entry = None
         if marker:
@@ -100,25 +72,15 @@ class PacketServiceMixin:
                 "meta": {"cap": "active", "truncated": False},
             }
 
-        reps = self._collect_children(pass_entry["eid"], limit)
-        rep_packet = None
-        rep_eid = self._find_representative_eid(pass_entry["eid"])
-        if rep_eid is not None:
-            rep_res = self.inspect_pass({"eid": rep_eid})
-            if rep_res["ok"]:
-                rep_packet = rep_res["data"]
-
         return {
             "ok": True,
             "mode": "summary",
             "data": {
                 "pass": pass_entry,
                 "io": self._pass_outputs(pass_entry["eid"]),
-                "rep": reps,
-                "rep_draw": rep_packet,
             },
             "err": None,
-            "meta": {"cap": "active", "truncated": len(reps) >= limit},
+            "meta": {"cap": "active", "truncated": False},
         }
 
     # The rows the editor's pipeline flowchart draws, in flow order: `ia`,
@@ -373,154 +335,6 @@ class PacketServiceMixin:
                 values[name] = value
         return values
 
-    def _collect_children(self, eid, limit):
-        action = self.ctx.GetAction(eid)
-        if action is None:
-            return []
-        items = []
-        for child in action.children:
-            if len(items) >= limit:
-                break
-            name = child.customName or child.GetName(self.ctx.GetStructuredFile())
-            items.append(
-                {
-                    "eid": child.eventId,
-                    "name": name,
-                    "type": self._action_type(child),
-                }
-            )
-        return items
-
-    def _filtered_frame_passes(self, params, limit):
-        filters = {
-            "pass_contains": (
-                params.get("pass_name_contains")
-                or params.get("pass_contains")
-                or params.get("marker")
-                or params.get("pass")
-                or ""
-            ),
-            "draw_contains": params.get("draw_name_contains") or params.get("draw_contains") or "",
-            "only_writes_to_resource": params.get("only_writes_to_resource"),
-            "only_reads_resource": params.get("only_reads_resource"),
-            "exclude_editor_only": bool(params.get("exclude_editor_only")),
-        }
-        pass_filter = str(filters["pass_contains"] or "").lower()
-        draw_filter = str(filters["draw_contains"] or "").lower()
-        write_events = self._usage_events_for_resource(filters["only_writes_to_resource"], "write")
-        read_events = self._usage_events_for_resource(filters["only_reads_resource"], "read")
-
-        matched = []
-
-        def visit(actions, marker_stack):
-            for action in actions:
-                if len(action.children) > 0:
-                    name = self._action_name(action)
-                    marker_path = marker_stack + ([name] if name else [])
-                    marker_text = " / ".join([item for item in marker_path if item])
-                    marker_l = marker_text.lower()
-                    if self._frame_pass_matches(
-                        action,
-                        marker_l,
-                        pass_filter,
-                        draw_filter,
-                        write_events,
-                        read_events,
-                        filters["exclude_editor_only"],
-                    ):
-                        item = self._summarize_marker(name, action.eventId, action.children)
-                        if marker_text and marker_text != name:
-                            item["marker_path"] = marker_text
-                        matched.append(item)
-
-                    if visit(action.children, marker_path):
-                        return True
-            return False
-
-        visit(self.ctx.CurRootActions(), [])
-        return {
-            "items": matched[:limit],
-            "count": len(matched),
-            "truncated": len(matched) > limit,
-            "filters": {key: value for key, value in filters.items() if value},
-        }
-
-    def _frame_pass_matches(
-        self,
-        action,
-        marker_l,
-        pass_filter,
-        draw_filter,
-        write_events,
-        read_events,
-        exclude_editor_only,
-    ):
-        if pass_filter and pass_filter not in marker_l:
-            return False
-        if exclude_editor_only and self._is_editor_only_pass(marker_l):
-            return False
-        if draw_filter and not self._pass_has_draw_name(action, draw_filter):
-            return False
-        start, end = self._event_range(action)
-        if write_events is not None and not any(start <= eid <= end for eid in write_events):
-            return False
-        if read_events is not None and not any(start <= eid <= end for eid in read_events):
-            return False
-        return True
-
-    def _pass_has_draw_name(self, action, draw_filter):
-        for child in self._flatten_non_marker_actions(action.children):
-            try:
-                name = self._action_name(child).lower()
-            except Exception:
-                name = ""
-            if draw_filter in name:
-                return True
-        return False
-
-    def _usage_events_for_resource(self, rid, kind):
-        if not rid:
-            return None
-        rid_str = str(rid)
-        events = []
-
-        def collect(controller):
-            target = None
-            for tex in controller.GetTextures():
-                if str(tex.resourceId) == rid_str:
-                    target = tex.resourceId
-                    break
-            if target is None:
-                try:
-                    buffers = controller.GetBuffers()
-                except Exception as exc:
-                    self._warn_swallow("packets.frame_filters.get_buffers", exc)
-                    buffers = []
-                for buf in buffers:
-                    if str(buf.resourceId) == rid_str:
-                        target = buf.resourceId
-                        break
-            if target is None:
-                return
-            for use in controller.GetUsage(target):
-                if self._usage_kind(str(use.usage)) == kind:
-                    events.append(int(use.eventId))
-
-        self.ctx.Replay().BlockInvoke(collect)
-        return set(events)
-
-    @staticmethod
-    def _is_editor_only_pass(marker_l):
-        editor_tokens = [
-            "editorselectionoutlines",
-            "compositeeditorprimitives",
-            "gizmomaterial",
-            "selectionoutline",
-            "editor primitive",
-            "editorprimitive",
-        ]
-        return any(token in marker_l for token in editor_tokens)
-
     def _pass_outputs(self, eid):
         """What the pass writes: the subtree's outputs, de-duplicated by rid.
 
@@ -572,22 +386,3 @@ class PacketServiceMixin:
             "meta": self._resource_meta(rid),
             "next": self._first_consumers(rid, terminal_eid, 1),
         }
-
-    def _find_representative_eid(self, eid):
-        action = self.ctx.GetAction(eid)
-        if action is None:
-            return None
-
-        def visit(node):
-            for child in node.children:
-                kind = self._action_type(child)
-                if kind in ("draw", "dispatch"):
-                    return child.eventId
-                if len(child.children) > 0:
-                    found = visit(child)
-                    if found is not None:
-                        return found
-            return None
-
-        return visit(action)
-

@@ -58,9 +58,9 @@ Properties the design relies on:
 - `describe_instance` reads only `loaded`, `capture_path` and `api` from the capture context.
   It must never walk the capture directory: a capture stored in a project root can sit above
   hundreds of thousands of files, and that walk used to cost seconds per request
-- `get_capture_status` does not scan at all: it reports the capture that is already open. Only
-  `find_latest_capture` / `load_latest_capture` / `wait_for_new_capture` walk a directory, and
-  they do so because the caller explicitly asked for the newest `.rdc` on disk
+- `get_capture_status` does not scan at all: it reports the capture that is already open, and
+  no bridge method walks the capture directory; finding the newest `.rdc` on disk is the
+  caller's job
 
 Client-side defaults: 20 s response deadline; response polling runs at 10 ms for the first
 second, then 50 ms. Calls that legitimately take longer (capture load with `wait`, recipe
