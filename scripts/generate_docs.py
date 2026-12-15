@@ -71,7 +71,6 @@ TOOL_RETURNS: dict[str, str] = {
     "export_pixel_history": "`path`, `modification_count`, `complete`; the JSON holds modifications and rejection reasons.",
     "export_postvs": "`manifest` path, `instances_exported`, `buffers`.",
     "export_shader_debug_trace": "`path`, `steps`, `complete`; the JSON holds per-step PS state with exact bits.",
-    "export_shader_raw_bytes": "`dest`, `encoding`, `byte_count`, `sha256`.",
     "find_events": "`count`, `items[]` of `eid`, `name`, `type`, `parent_eid`; an empty `types` answers with `count: 0` and `meta.hint`.",
     "get_capture_context": "`capture`, `sidecar` (path plus top-level keys), `ctx`.",
     "get_capture_hints": "`engine`, `scene`, `capture`, `selection`, `rdg`, `matches`.",
@@ -123,7 +122,6 @@ TOOL_NOTES: dict[str, str] = {
     "export_postvs": "Requires a fresh directory. Raw words are preserved and never converted to OBJ; an incomplete run still writes a manifest.",
     "export_pixel_history": "mip0 only, top-left origin; `eid_min`/`eid_max` bound the history.",
     "export_shader_debug_trace": "PS only, mip0, top-left origin. The trace is the debugger's simulation of the pixel - compare it with the rendered output.",
-    "export_shader_raw_bytes": "Write `.dxbc` for DXBC and `.dxil` for DXIL; the file lands on the machine running RenderDoc.",
     "find_events": "Filters compose: name, name exclusion, type, and EID range - four fields, no overlap. `name` reads the row's own label; position is expressed by ids, so the way to scope a phase is `list_marker_tree` -> `eid_min`/`eid_max`, not a path substring. A row is `eid`/`name`/`type`/`parent_eid`: no path and no flags, because a path is the tree rendered once per row - `list_marker_tree` holds the ancestry. `types` is a required whitelist: pass it empty and nothing matches, which is reported as `meta.hint`. Every node that passes is returned: `len(items)` is the real count.",
     "list_marker_tree": "The file is the tree: two spaces per level, `- <label> (<first_eid>-<last_eid>) [draw N, dispatch N]`, one line per node that owns children. The range turns a line into an `eid_min`/`eid_max` query; the counts are subtree totals, so a parent includes its children. `copy`/`clear`/`resolve` are shown only when non-zero; markers and bookkeeping rows are not counted. `dest` defaults to `<capture>.marker-tree.md` beside the capture and refuses to replace an existing file without `overwrite=true`. `max_depth` drops deeper levels, `limit` caps the marker count and appends a truncation note to the file.",
     "get_capture_status": "Pure in-memory read: no directory scan, so it stays fast even when the capture sits in a huge tree.",
@@ -179,7 +177,6 @@ TOOL_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         (
             "inspect_shader",
             "get_shader_code",
-            "export_shader_raw_bytes",
             "export_shader_debug_trace",
             "get_target_shader_encodings",
         ),

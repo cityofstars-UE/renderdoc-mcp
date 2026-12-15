@@ -136,37 +136,6 @@ class RuntimeTests(unittest.TestCase):
         self.assertIn("apply_shader_edit", registry.handlers)
         self.assertIn("revert_shader_edit", registry.handlers)
 
-    def test_live_registry_exposes_shader_raw_export_tool(self):
-        registry = runtime.LiveToolRegistry(client=object())
-
-        self.assertIn("export_shader_raw_bytes", registry.handlers)
-
-    def test_live_registry_routes_shader_raw_export_tool(self):
-        client = _RecordingClient()
-        registry = runtime.LiveToolRegistry(client=client)
-
-        result = registry.invoke(
-            "export_shader_raw_bytes",
-            {
-                "eid": 8539,
-                "stage": "ps",
-                "dest": "D:/out/eid_8539_ps.dxbc",
-                "window_id": "win-a",
-            },
-        )
-
-        self.assertEqual(result, {"ok": True})
-        self.assertEqual(
-            client.calls,
-            [
-                (
-                    "export_shader_raw_bytes",
-                    {"eid": 8539, "stage": "ps", "dest": "D:/out/eid_8539_ps.dxbc"},
-                    "win-a",
-                )
-            ],
-        )
-
     def test_attach_qrenderdoc_checks_selected_window_status(self):
         client = _RecordingClient()
         registry = runtime.LiveToolRegistry(client=client)

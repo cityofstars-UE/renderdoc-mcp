@@ -62,7 +62,6 @@ class RequestHandler:
             "get_target_shader_encodings": observe_service.get_target_shader_encodings,
             "apply_shader_edit": observe_service.apply_shader_edit,
             "revert_shader_edit": observe_service.revert_shader_edit,
-            "export_shader_raw_bytes": observe_service.export_shader_raw_bytes,
             "read_cbuffer": observe_service.read_cbuffer,
             "read_buffer": observe_service.read_buffer,
             "read_texture": observe_service.read_texture,

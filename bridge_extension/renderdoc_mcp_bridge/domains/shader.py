@@ -1203,6 +1203,11 @@ class ShaderServiceMixin(ShaderSupportMixin):
         return result
 
     def export_shader_raw_bytes(self, params):
+        """Deprecated: no longer dispatched or exposed as an MCP tool.
+
+        Retained so the old contract stays readable in source history; use
+        `get_shader_code` for shader text.
+        """
         if not self.ctx.IsCaptureLoaded():
             return self._no_capture()
 
