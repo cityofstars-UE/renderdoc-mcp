@@ -164,21 +164,12 @@ class ShaderDumpTests(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.dest = str(Path(self._tmp.name) / "dump" / "shader.txt")
 
-    def test_get_shader_source_rejects_false_placeholder(self):
+    def test_get_shader_code_requires_dest(self):
         service = _TestShaderService(_FakeCtx(_placeholder_reflection()))
 
-        result = service.get_shader_source({"eid": 14487, "stage": "ps", "dest": self.dest})
-
+        result = service.get_shader_code({"eid": 14487, "stage": "ps"})
         self.assertFalse(result["ok"])
-        self.assertEqual(result["err"]["code"], "shader_source_unavailable")
-
-    def test_every_dump_requires_dest(self):
-        service = _TestShaderService(_FakeCtx(_placeholder_reflection()))
-
-        for method in ("get_shader_disasm", "get_shader_source", "get_shader_code"):
-            result = getattr(service, method)({"eid": 14487, "stage": "ps"})
-            self.assertFalse(result["ok"], method)
-            self.assertEqual(result["err"]["code"], "missing_args", method)
+        self.assertEqual(result["err"]["code"], "missing_args")
 
     def test_get_shader_code_falls_back_to_disasm_for_false_placeholder(self):
         service = _TestShaderService(_FakeCtx(_placeholder_reflection()))

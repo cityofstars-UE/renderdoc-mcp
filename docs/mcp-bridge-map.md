@@ -17,7 +17,7 @@ not the tables.
 
 | Section | Count | Scope |
 | --- | --- | --- |
-| Live | 43 | 37 direct, 6 composite |
+| Live | 41 | 35 direct, 6 composite |
 | Offline | 4 | disk and saved state only |
 | Bridge-internal | 4 | dispatchable, not exposed |
 
@@ -96,9 +96,7 @@ Requires a frontend with a capture open.
 | Tool | Description |
 | --- | --- |
 | [inspect_shader](tools.md#inspect_shader) | Return one stage's shader at one event: id, entry source name and entry point, binding list, constant buffers and input/output signature. A vertex shader additionally gets `ia` - the input assembler topology and the vertex layout - so the declared inputs can be checked against what actually feeds them. Shader text is not included; dump it with get_shader_code. |
-| [get_shader_code](tools.md#get_shader_code) | Write shader source to dest when the capture has debug info, otherwise its disassembly; `kind` is `source` or `disasm`. One file per call, and the response carries only its identity. |
-| [get_shader_source](tools.md#get_shader_source) | Write the shader's debug source file to dest and return which file it was plus dest, line_count, byte_count and sha256. Pick among several files with file/file_index; errors as shader_source_unavailable when the capture has no debug info. |
-| [get_shader_disasm](tools.md#get_shader_disasm) | Write one stage's disassembly at one event to dest and return dest, line_count, byte_count and sha256. Text is never returned inline: a shader is thousands of lines, so paging it costs round-trips a file does not. |
+| [get_shader_code](tools.md#get_shader_code) | Write shader source to dest when the capture has debug info, otherwise its disassembly; `kind` is `source` or `disasm`. With several source files, file/file_index picks one. One file per call, and the response carries only its identity. |
 | [export_shader_raw_bytes](tools.md#export_shader_raw_bytes) | Export the raw shader bytecode bound at one event/stage to a local file. |
 | [export_shader_debug_trace](tools.md#export_shader_debug_trace) | Export complete pixel shader debugger states with exact value bits and disassembly. |
 | [get_target_shader_encodings](tools.md#get_target_shader_encodings) | Return shader source encodings accepted for live replacement in the active capture API. |

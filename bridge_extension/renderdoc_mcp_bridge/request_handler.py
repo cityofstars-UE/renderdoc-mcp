@@ -66,8 +66,6 @@ class RequestHandler:
             "read_cbuffer": observe_service.read_cbuffer,
             "read_buffer": observe_service.read_buffer,
             "read_texture": observe_service.read_texture,
-            "get_shader_disasm": observe_service.get_shader_disasm,
-            "get_shader_source": observe_service.get_shader_source,
             "get_shader_code": observe_service.get_shader_code,
             "inspect_texture_usage": observe_service.inspect_texture_usage,
             "inspect_mesh": observe_service.inspect_mesh,

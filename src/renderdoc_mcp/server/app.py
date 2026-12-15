@@ -47,8 +47,6 @@ V1_SUMMARY_TOOLS: tuple[ToolSpec, ...] = (
         True,
         "Read and decode texels from a live texture resource.",
     ),
-    ToolSpec("get_shader_disasm", True, "Write shader disassembly to dest; return path, line/byte counts and sha256."),
-    ToolSpec("get_shader_source", True, "Write the shader's debug source file to dest and report its identity."),
     ToolSpec("get_shader_code", True, "Write source when available, else disassembly, to dest; kind says which."),
     ToolSpec("inspect_mesh", True, "Return compact mesh inspection data."),
 )
@@ -185,19 +183,9 @@ LIVE_BRIDGE_TOOLS: tuple[ToolSpec, ...] = (
         "Read a rectangle of one texture subresource and decode it into texel rows using the storage format: floats for float/depth, 0..1 for UNorm/SNorm, integers for UInt/SInt/Typeless, 0..1 floats for BC1-BC5. No file is written. Default rect is the top-left 64x32 of the mip; pass x/y/width/height, mip/slice/sample and optional eid. Formats without a decoder fail with unsupported_format.",
     ),
     ToolSpec(
-        "get_shader_disasm",
-        True,
-        "Write one stage's disassembly at one event to dest and return dest, line_count, byte_count and sha256. Text is never returned inline: a shader is thousands of lines, so paging it costs round-trips a file does not.",
-    ),
-    ToolSpec(
-        "get_shader_source",
-        True,
-        "Write the shader's debug source file to dest and return which file it was plus dest, line_count, byte_count and sha256. Pick among several files with file/file_index; errors as shader_source_unavailable when the capture has no debug info.",
-    ),
-    ToolSpec(
         "get_shader_code",
         True,
-        "Write shader source to dest when the capture has debug info, otherwise its disassembly; `kind` is `source` or `disasm`. One file per call, and the response carries only its identity.",
+        "Write shader source to dest when the capture has debug info, otherwise its disassembly; `kind` is `source` or `disasm`. With several source files, file/file_index picks one. One file per call, and the response carries only its identity.",
     ),
     ToolSpec(
         "inspect_mesh",

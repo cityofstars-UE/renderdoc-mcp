@@ -140,8 +140,6 @@ class LiveToolRegistry:
             "read_cbuffer": self._read_cbuffer,
             "read_buffer": self._read_buffer,
             "read_texture": self._read_texture,
-            "get_shader_disasm": self._get_shader_disasm,
-            "get_shader_source": self._get_shader_source,
             "get_shader_code": self._get_shader_code,
             "inspect_texture_usage": self._inspect_texture_usage,
             "inspect_mesh": self._inspect_mesh,
@@ -370,14 +368,6 @@ class LiveToolRegistry:
     def _read_texture(self, params: dict[str, Any]) -> Any:
         clean_params, window_id = self._split_window_params(params)
         return self.client.call("read_texture", clean_params, window_id=window_id)
-
-    def _get_shader_disasm(self, params: dict[str, Any]) -> Any:
-        clean_params, window_id = self._split_window_params(params)
-        return self.client.call("get_shader_disasm", clean_params, window_id=window_id)
-
-    def _get_shader_source(self, params: dict[str, Any]) -> Any:
-        clean_params, window_id = self._split_window_params(params)
-        return self.client.call("get_shader_source", clean_params, window_id=window_id)
 
     def _get_shader_code(self, params: dict[str, Any]) -> Any:
         clean_params, window_id = self._split_window_params(params)
@@ -1067,44 +1057,6 @@ def maybe_create_fastmcp() -> Any | None:
                 "width": width,
                 "height": height,
                 "eid": eid,
-                "window_id": window_id,
-            },
-        )
-
-    @app.tool(description=descriptions["get_shader_disasm"])
-    def get_shader_disasm(
-        eid: int,
-        stage: str,
-        dest: str,
-        window_id: str | None = None,
-    ) -> Any:
-        return live.require(
-            "get_shader_disasm",
-            {
-                "eid": eid,
-                "stage": stage,
-                "dest": dest,
-                "window_id": window_id,
-            },
-        )
-
-    @app.tool(description=descriptions["get_shader_source"])
-    def get_shader_source(
-        eid: int,
-        stage: str,
-        dest: str,
-        file: str | None = None,
-        file_index: int = 0,
-        window_id: str | None = None,
-    ) -> Any:
-        return live.require(
-            "get_shader_source",
-            {
-                "eid": eid,
-                "stage": stage,
-                "dest": dest,
-                "file": file,
-                "file_index": file_index,
                 "window_id": window_id,
             },
         )

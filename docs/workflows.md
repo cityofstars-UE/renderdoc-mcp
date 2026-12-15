@@ -21,7 +21,7 @@ Cheapest sufficient evidence first:
 3. `inspect_pass_io` — what a pass writes (de-duplicated outputs plus next reader).
 4. `inspect_pass` / `inspect_pipeline_state` / `inspect_shader` — only for events that matter.
 5. `inspect_texture_usage` — producer, first reader, last write for one RT or input.
-6. `get_shader_code` — source first, disassembly fallback; page with `offset`.
+6. `get_shader_code` — source first, disassembly fallback; read the returned file.
 7. Exports only when an image, binary, or mesh is the actual evidence.
 
 Rules of thumb:

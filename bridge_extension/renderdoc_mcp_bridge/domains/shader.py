@@ -1301,124 +1301,6 @@ class ShaderServiceMixin(ShaderSupportMixin):
         self.ctx.Replay().BlockInvoke(collect)
         return result
 
-    def get_shader_source(self, params):
-        if not self.ctx.IsCaptureLoaded():
-            return self._no_capture()
-
-        eid = params.get("eid")
-        stage_name = params.get("stage")
-        dest = params.get("dest")
-        if eid is None or not stage_name or not dest:
-            return {
-                "ok": False,
-                "mode": "summary",
-                "data": None,
-                "err": {"code": "missing_args", "msg": "eid, stage, and dest are required"},
-                "meta": {"cap": "active", "truncated": False},
-            }
-
-        file_query = params.get("file")
-        file_index = int(params.get("file_index", 0) or 0)
-
-        eid = int(eid)
-        stage_name = str(stage_name).lower()
-        stage_enum = self._stage_enum_from_name(stage_name)
-        if stage_enum is None:
-            return {
-                "ok": False,
-                "mode": "summary",
-                "data": None,
-                "err": {"code": "bad_stage", "msg": "Unsupported stage"},
-                "meta": {"cap": "active", "truncated": False},
-            }
-
-        result = None
-
-        def collect(controller):
-            nonlocal result
-            controller.SetFrameEvent(eid, True)
-            pipe = controller.GetPipelineState()
-            shader = pipe.GetShader(stage_enum)
-            shader_str = str(shader)
-            if not shader_str or "Null" in shader_str or shader_str == "ResourceId::0":
-                result = {
-                    "ok": False,
-                    "mode": "summary",
-                    "data": None,
-                    "err": {"code": "no_shader", "msg": "No shader bound for stage"},
-                    "meta": {"cap": "active", "truncated": False},
-                }
-                return
-
-            entry = pipe.GetShaderEntryPoint(stage_enum)
-            refl = pipe.GetShaderReflection(stage_enum)
-            debug_info = getattr(refl, "debugInfo", None) if refl is not None else None
-            debug_summary = self._shader_debug_summary(refl)
-            source_files = self._source_files(debug_info) if debug_info is not None else []
-
-            if not source_files:
-                result = {
-                    "ok": False,
-                    "mode": "summary",
-                    "data": None,
-                    "err": {
-                        "code": "shader_source_unavailable",
-                        "msg": "Shader source/debug information is not available for this shader",
-                    },
-                    "meta": {"cap": "active", "truncated": False},
-                }
-                return
-
-            selected = self._select_source_file(
-                source_files,
-                file_query,
-                file_index,
-                debug_summary.get("base_file"),
-            )
-            if selected is None:
-                result = {
-                    "ok": False,
-                    "mode": "summary",
-                    "data": None,
-                    "err": {"code": "shader_source_not_found", "msg": "Requested shader source file was not found"},
-                    "meta": {"cap": "active", "truncated": False},
-                }
-                return
-
-            written = write_text_file(dest, str(selected.get("text", "") or ""))
-            result = {
-                "ok": True,
-                "mode": "summary",
-                "data": {
-                    "eid": eid,
-                    "stage": stage_name,
-                    "kind": "source",
-                    "shader": self._shader_identity(refl, shader, entry),
-                    "debug": debug_summary,
-                    "files": [
-                        {
-                            "index": int(file_info.get("index", 0) or 0),
-                            "filename": file_info.get("filename"),
-                            "line_count": int(file_info.get("line_count", 0) or 0),
-                        }
-                        for file_info in source_files
-                    ],
-                    "file": {
-                        "index": int(selected.get("index", 0) or 0),
-                        "filename": selected.get("filename"),
-                    },
-                    "dest": written["dest"],
-                    "line_count": written["line_count"],
-                    "byte_count": written["byte_count"],
-                    "sha256": written["sha256"],
-                },
-                "err": None,
-                "meta": {"cap": "active", "truncated": False},
-            }
-
-        self.ctx.Replay().BlockInvoke(collect)
-        return result
-
     def read_cbuffer(self, params):
         if not self.ctx.IsCaptureLoaded():
             return self._no_capture()
@@ -1708,7 +1590,18 @@ class ShaderServiceMixin(ShaderSupportMixin):
                 }
                 return
 
-            written = write_text_file(dest, str(disasm.get("text") or ""))
+            text = str(disasm.get("text") or "")
+            if not text.strip():
+                result = {
+                    "ok": False,
+                    "mode": "summary",
+                    "data": None,
+                    "err": {"code": "empty_disassembly", "msg": "Disassembly came back empty"},
+                    "meta": {"cap": "active", "truncated": False},
+                }
+                return
+
+            written = write_text_file(dest, text)
             result = {
                 "ok": True,
                 "mode": "summary",
@@ -1724,96 +1617,6 @@ class ShaderServiceMixin(ShaderSupportMixin):
                     "byte_count": written["byte_count"],
                     "sha256": written["sha256"],
                 },
-                "err": None,
-                "meta": {"cap": "active", "truncated": False},
-            }
-
-        self.ctx.Replay().BlockInvoke(collect)
-        return result
-
-    def get_shader_disasm(self, params):
-        if not self.ctx.IsCaptureLoaded():
-            return self._no_capture()
-
-        eid = params.get("eid")
-        stage_name = params.get("stage")
-        dest = params.get("dest")
-        if eid is None or not stage_name or not dest:
-            return {
-                "ok": False,
-                "mode": "summary",
-                "data": None,
-                "err": {"code": "missing_args", "msg": "eid, stage, and dest are required"},
-                "meta": {"cap": "active", "truncated": False},
-            }
-
-        eid = int(eid)
-        stage_name = str(stage_name).lower()
-        stage_enum = self._stage_enum_from_name(stage_name)
-        if stage_enum is None:
-            return {
-                "ok": False,
-                "mode": "summary",
-                "data": None,
-                "err": {"code": "bad_stage", "msg": "Unsupported stage"},
-                "meta": {"cap": "active", "truncated": False},
-            }
-
-        result = None
-
-        def collect(controller):
-            nonlocal result
-            controller.SetFrameEvent(eid, True)
-            pipe = controller.GetPipelineState()
-            shader = pipe.GetShader(stage_enum)
-            shader_str = str(shader)
-            if not shader_str or "Null" in shader_str or shader_str == "ResourceId::0":
-                result = {
-                    "ok": False,
-                    "mode": "summary",
-                    "data": None,
-                    "err": {"code": "no_shader", "msg": "No shader bound for stage"},
-                    "meta": {"cap": "active", "truncated": False},
-                }
-                return
-
-            entry = pipe.GetShaderEntryPoint(stage_enum)
-            refl = pipe.GetShaderReflection(stage_enum)
-            disasm = self._shader_disasm(controller, pipe, stage_enum, refl)
-            if disasm.get("error"):
-                result = {
-                    "ok": False,
-                    "mode": "summary",
-                    "data": None,
-                    "err": {"code": "disasm_failed", "msg": disasm["error"]},
-                    "meta": {"cap": "active", "truncated": False},
-                }
-                return
-
-            text = str(disasm.get("text") or "")
-            if not text.strip():
-                result = {
-                    "ok": False,
-                    "mode": "summary",
-                    "data": None,
-                    "err": {"code": "empty_disassembly", "msg": "Disassembly came back empty"},
-                    "meta": {"cap": "active", "truncated": False},
-                }
-                return
-
-            written = write_text_file(dest, text)
-            data = {
-                "eid": eid,
-                "stage": stage_name,
-                "kind": "disasm",
-                "shader": self._shader_identity(refl, shader, entry),
-                "target": disasm.get("target"),
-            }
-            data.update(written)
-            result = {
-                "ok": True,
-                "mode": "summary",
-                "data": data,
                 "err": None,
                 "meta": {"cap": "active", "truncated": False},
             }

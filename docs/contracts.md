@@ -96,7 +96,7 @@ referenced by id, not re-sent.
 ## Limits and paging
 
 - List default: 50 items (`limit`), with `count`, `items`, `truncated`.
-- Shader text does not page: `get_shader_disasm`, `get_shader_source` and `get_shader_code` take a
+- Shader text does not page: `get_shader_code` takes a
   required `dest` and return `dest`, `line_count`, `byte_count`, `sha256`. Read or grep the file;
   a window of a shader is exactly the "maybe the decisive line is elsewhere" problem.
 - `read_buffer` caps interactive reads; `export_buffer` has no such cap and streams to a file.
